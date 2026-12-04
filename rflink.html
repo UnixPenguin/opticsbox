@@ -1,0 +1,1637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpticsBox · Laser-to-chip RF link</title>
+<meta name="description" content="OpticsBox RF photonic link: choose the chip material and how the laser gets in (edge, grating, hybrid, heterogeneous, monolithic, wire bond, transfer print), see it in 3D, and read RF gain, noise figure and spur-free dynamic range.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M3 9 L11 4 H25 L17 9 Z M17 9 L25 4 V22 L17 27 Z' fill='%23e7edfd' stroke='%23141b26' stroke-width='1.6'/%3E%3Crect x='3' y='9' width='14' height='18' fill='%23fff' stroke='%23141b26' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* ---------- OBX ui: the look shared by every page (edit shell/obx-ui.css, then run tools/build.py) ---------- */
+/* Paper and ink; colour means light (--light), selection (--accent) or data. A physical view that shows light in the dark
+   (chip Light/3D, RF 3D) sits on a .stage; diagrams sit on the page. Motion only answers an action or shows light moving. */
+:root {
+  --bg: #f4f5f6; --panel: #ffffff; --field: #f6f7f8; --ink: #15181d; --muted: #59606b; --line: #dde0e5; --rail: #b6bcc5;
+  --accent: #1d5fa8; --accent-soft: #e7eef8; --on-accent: #ffffff; --tip-bg: #15181d; --tip-ink: #f4f5f6; --seg: #eceef1; --seg-on: #ffffff;
+  --grid: #eaecef; --good: #11804f; --bad: #c0262d; --light: #2456d6; --shadow: none;
+  --stage: #0c0f14; --stage-line: #232a35; --stage-ink: #d7dde7; --stage-muted: #8c97a8;
+  --r: 8px; --r-s: 6px; --ease: cubic-bezier(.2, .7, .2, 1);
+  --f-display: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --f-head: "STIX Two Text", Cambria, Georgia, serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111317; --panel: #191c21; --field: #20242b; --ink: #e7e9ed; --muted: #9ea6b3; --line: #2c3139; --rail: #464d58;
+  --accent: #8ab6ea; --accent-soft: #1e2b3d; --on-accent: #0f1620; --tip-bg: #e7e9ed; --tip-ink: #111317; --seg: #22262d; --seg-on: #353b45;
+  --grid: #262a31; --good: #4ade80; --bad: #f87171; --light: #6ea8ff; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111317; --panel: #191c21; --field: #20242b; --ink: #e7e9ed; --muted: #9ea6b3; --line: #2c3139; --rail: #464d58;
+  --accent: #8ab6ea; --accent-soft: #1e2b3d; --on-accent: #0f1620; --tip-bg: #e7e9ed; --tip-ink: #111317; --seg: #22262d; --seg-on: #353b45;
+  --grid: #262a31; --good: #4ade80; --bad: #f87171; --light: #6ea8ff; color-scheme: dark }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-display); margin: 0; overflow-x: hidden;
+  padding: 0 max(18px, env(safe-area-inset-right, 0px)) 40px max(18px, env(safe-area-inset-left, 0px)); }
+h1, h2, h3 { font-family: var(--f-head); font-weight: 600; margin: 0; letter-spacing: 0; }
+h2 { font-size: 17px; line-height: 1.3; } h3 { font-size: 15px; }
+
+/* ---- app bar: <header class="top"><a class="logo" href="index.html">svg</a><h1>OpticsBox</h1><div id="obxbar"></div><div class="acts">…</div></header> */
+header.top { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; max-width: none; min-height: 56px; margin: 0 -18px 18px; padding: 9px 18px;
+  background: var(--panel); border-bottom: 1px solid var(--line); }
+header.top .logo, header.top .brand svg { width: 32px; height: 26px; flex: none; display: block; }
+header.top h1 { font-size: 19px; line-height: 1.2; margin: 0; }
+header.top #obxbar { flex: 1; min-width: 0; margin: 0; }
+header.top .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+
+/* ---- controls ---- */
+button, .btn { font: 600 14px/1.25 var(--f-display); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); min-height: 34px; padding: 6px 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: border-color .15s, background-color .15s, color .15s, transform .08s; }
+button:hover, .btn:hover { border-color: var(--ink); }
+button:active, .btn:active { transform: scale(.975); }
+button:disabled { opacity: .45; cursor: default; transform: none; border-color: var(--line); }
+button.primary, .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+button.icon { min-width: 34px; padding: 6px 8px; font-weight: 500; }
+button:focus-visible, .btn:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, select, textarea { font: 14px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); min-height: 34px; padding: 6px 9px; min-width: 0; transition: border-color .15s; }
+select { font-family: var(--f-display); }
+input[type="checkbox"], input[type="radio"] { min-height: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+input[type="range"] { min-height: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+input:hover, select:hover { border-color: var(--rail); }
+input:focus, select:focus { border-color: var(--accent); }
+input.bad { border-color: var(--bad); }
+label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); min-width: 0; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--seg); border: 0; border-radius: var(--r); }
+.seg button { border: 0; background: transparent; color: var(--muted); font-weight: 600; min-height: 28px; padding: 3px 12px; border-radius: var(--r-s); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.tabs { display: flex; gap: 2px; max-width: 100%; overflow-x: auto; overflow-y: hidden; background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); padding: 8px 14px; margin-bottom: -1px; white-space: nowrap; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* ---- surfaces ---- */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; box-shadow: none; }
+.stage { color-scheme: dark; background: var(--stage); color: var(--stage-ink); border: 1px solid var(--stage-line); border-radius: var(--r); }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 9px 12px 10px; box-shadow: inset 0 2px 0 var(--k, transparent); min-width: 0; }
+.stat .k { font: 400 13px/1.35 var(--f-display); color: var(--muted); }
+.stat .v { font: 500 19px/1.35 var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat .s { font: 400 12.5px/1.35 var(--f-display); color: var(--muted); overflow-wrap: anywhere; }
+summary { cursor: pointer; font: 600 15px var(--f-head); padding: 2px 0; }
+details > summary ~ * { animation: obx-in .22s var(--ease); }
+
+/* ---- tool palettes (components, optics) ---- */
+.tile { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); font: 500 12px/1.2 var(--f-display); color: var(--muted); text-align: center; }
+.tile:hover { color: var(--ink); border-color: var(--ink); }
+
+/* ---- motion ---- */
+@view-transition { navigation: auto; }
+@keyframes obx-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.obx-swap { animation: obx-in .22s var(--ease); }                                     /* add when a view is switched */
+@keyframes obx-flow { to { stroke-dashoffset: -28; } }
+.obx-flow { fill: none; stroke: var(--light); stroke-linecap: round; stroke-dasharray: 5 23; animation: obx-flow .9s linear infinite; }   /* light travelling along a copy of a path */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } .obx-flow { display: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+@media (max-width: 599px) { body { padding-left: 10px; padding-right: 10px; } header.top { margin: 0 -10px 12px; padding: 8px 10px; min-height: 0; gap: 6px 10px; } }
+/* ---------- end of OBX ui ---------- */
+/* page layout and drawings; the shared look comes from shell/obx-ui.css above */
+:root { --k-si: #7a8494; --k-ox: #6d9ad6; --k-iii: #c97b3d; --k-au: #c39b2e; --k-pm: #b45fc0; --k-sin: #2f9c8c; --k-ln: #8a6fd0; }
+header.top, main { max-width: 1400px; margin-left: auto; margin-right: auto; }
+header.top { margin: 0 -18px 18px; max-width: none; }
+.top .logo { color: inherit; }
+main { display: flex; flex-direction: column; gap: 16px; }
+.bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; margin-bottom: 12px; }
+.bar label select { min-width: 190px; }
+.bar .how { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); min-width: 0; flex: 1; }
+.bar .views { margin-left: auto; }
+#methodsel { display: none; }
+#methodseg button.no { text-decoration: line-through; opacity: .55; }
+#methodseg button.caution::after { content: "*"; }
+@media (max-width: 899px) { #methodseg { display: none; } #methodsel { display: block; width: 100%; } .bar { gap: 8px; margin-bottom: 10px; } .bar label.mat { flex: 1 1 130px; } .bar label.mat select { min-width: 0; width: 100%; } .bar .how { flex: 1 1 130px; } .bar .views { margin-left: 0; } }
+.pic { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+@media (max-width: 1099px) { .pic { grid-template-columns: minmax(0, 1fr) 260px; } }
+@media (max-width: 899px) { .pic { grid-template-columns: minmax(0, 1fr); } }
+#view3d { position: relative; height: 430px; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+#view3d.turning { cursor: grabbing; }
+#view3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#view3d .zoom { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; z-index: 2; }
+#view3d .zoom button { background: rgba(20, 26, 36, .88); color: var(--stage-ink); border-color: var(--stage-line); min-width: 34px; min-height: 32px; padding: 3px 9px; }
+#view3d .zoom button:hover { border-color: var(--stage-ink); }
+#view3d .hint { position: absolute; left: 10px; top: 12px; font-size: 12px; color: var(--stage-muted); pointer-events: none; }
+@media (max-width: 599px) { #view3d { height: 290px; } #view3d .hint { display: none; } }
+#view3d .zoom button[aria-pressed="true"] { border-color: var(--stage-muted); background: rgba(52, 66, 92, .92); }
+@media (min-width: 900px) and (max-width: 1099px) { #view3d .hint { display: none; } }
+.tip3d { position: absolute; z-index: 3; max-width: min(280px, 90%); padding: 5px 9px; font-size: 12.5px; line-height: 1.35; background: #151c29; color: var(--stage-ink); border: 1px solid var(--stage-line); border-radius: var(--r-s); pointer-events: none; }
+.joint { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.joint h3 { font-size: 15px; }
+.joint svg { width: 100%; height: auto; display: block; }
+@media (min-width: 600px) and (max-width: 899px) { .joint { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .joint h3, .joint .note { grid-column: 1 / -1; } }
+.xs text { font: 12px var(--f-display); fill: var(--muted); }
+.xs text.i { fill: var(--ink); }
+.xs .lay { stroke: var(--ink); stroke-width: .8; stroke-opacity: .55; fill-opacity: .42; }
+.xs .light { fill: none; stroke: var(--light); stroke-width: 2; }
+.xs .lead { fill: none; stroke: var(--muted); stroke-width: .8; }
+.xs .obx-flow { stroke-width: 3.8; }
+#keys { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11.5px; line-height: 1.6; color: var(--muted); margin: 4px 0 0; }
+#keys i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--k); margin-right: 4px; }
+.chain { width: 100%; max-width: 980px; height: auto; display: block; margin: 0 auto; }
+.chain.narrow { max-width: 420px; }
+.chain.narrow text.n { font-size: 11.5px; }
+.chain text { font: 13px var(--f-display); fill: var(--muted); }
+.chain text.n { font: 500 12.5px var(--f-mono); fill: var(--ink); }
+.chain .ink { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.chain .body { fill: var(--field); stroke: var(--ink); stroke-width: 1.2; }
+.chain .light { fill: none; stroke: var(--light); stroke-width: 1.8; }
+.chain .obx-flow { stroke-width: 3.8; }
+.chain .iii { fill: var(--k-iii); fill-opacity: .35; stroke: var(--k-iii); }
+.chain .wire { fill: none; stroke: var(--k-pm); stroke-width: 7; stroke-opacity: .5; stroke-linecap: round; }
+.chain .wire.fibre { stroke: var(--rail); stroke-opacity: 1; stroke-width: 5; }
+.chain .pocket { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; }
+.chain .wash { fill: var(--light); fill-opacity: .13; stroke: none; }
+.chain .rf { fill: none; stroke: var(--accent); stroke-width: 1.4; }
+#view2d { padding: 12px 0; }
+.stats { margin-top: 14px; }
+.grid { display: grid; grid-template-columns: minmax(300px, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 880px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.panel > h2 { margin-bottom: 10px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px 12px; }
+.fields label { justify-content: flex-end; }
+.fields input, .fields select { width: 100%; }
+.fields .wide { grid-column: 1 / -1; }
+label.check { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; color: var(--ink); min-height: 34px; }
+.fields label.check { justify-content: flex-start; }
+.fields label.check input { width: 16px; }
+.note { font-size: 13.5px; color: var(--muted); margin: 0 0 10px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; font-size: 13px; color: var(--muted); }
+td.n { font-family: var(--f-mono); font-size: 13px; white-space: nowrap; }
+#cmp td { vertical-align: middle; }
+#cmp tr.now td { background: var(--accent-soft); }
+#cmp td:first-child { padding-left: 6px; }
+#cmp button { font-weight: 600; min-height: 28px; padding: 2px 8px; text-align: left; justify-content: flex-start; background: transparent; }
+#cmp .barv { display: block; height: 7px; border-radius: 2px; background: var(--light); margin-top: 4px; min-width: 1px; }
+#cmp td.cpl { width: 30%; min-width: 96px; }
+#cmp td.why { font-size: 13px; color: var(--muted); }
+@media (max-width: 599px) { #cmp .nf, #plat-info th { display: none; } #cmp button { font-size: 13px; padding: 2px 5px; } }
+#plat-info { margin-top: 12px; font-size: 13.5px; }
+#plat-info td:first-child { color: var(--muted); width: 32%; }
+.plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 14px; }
+.plot { width: 100%; height: auto; display: block; }
+.plot text { font: 12px var(--f-display); fill: var(--muted); }
+.plot .axis { stroke: var(--muted); stroke-width: 1; fill: none; }
+.plot .gridl { stroke: var(--line); stroke-width: 1; fill: none; }
+.plot .l { fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--k); vertical-align: middle; margin-right: 6px; }
+.legend i.dash { border-top-style: dashed; }
+.warns:empty { display: none; }
+.warns { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.warns li { border: 1px solid var(--bad); border-radius: var(--r-s); padding: 5px 10px; font-size: 13.5px; }
+details.panel > summary { font-size: 17px; }
+details.panel[open] > summary { margin-bottom: 12px; }
+details.more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.more > summary { font: 600 13.5px var(--f-display); color: var(--muted); }
+details.more > summary:hover { color: var(--ink); }
+details.more[open] > summary { margin-bottom: 10px; }
+.formulas p { margin: 8px 0; font-size: 14px; } .formulas code, .checks code { font-family: var(--f-mono); font-size: 13px; overflow-wrap: anywhere; }
+.checks { margin: 10px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+.checks li { padding: 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.checks b.ok { color: var(--good); } .checks b.no { color: var(--bad); }
+#sources { margin: 0; padding-left: 28px; font-size: 13.5px; }
+#sources li { margin: 0 0 7px; overflow-wrap: anywhere; }
+#sources a { color: var(--accent); }
+#sources span { display: block; color: var(--muted); }
+@media (max-width: 599px) { header.top { margin: 0 -10px 12px; } header.top #obxbar .obx-tool, header.top #obxbar .obx-tool + .obx-sep { display: none; } header.top #obxbar .obx-bar { display: flex; flex-wrap: nowrap; width: 100%; } header.top #obxbar .obx-name { flex: 1; width: 0; min-width: 0; text-overflow: ellipsis; } header.top .acts { flex-wrap: nowrap; gap: 6px; } td.n .dbm { display: block; } .panel { padding: 12px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="index.html" aria-label="OpticsBox home"><svg class="logo" viewBox="0 0 40 32" aria-hidden="true">
+    <path d="M3 9 L11 4 H25 L17 9 Z M17 9 L25 4 V22 L17 27 Z" fill="var(--field)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
+    <rect x="3" y="9" width="14" height="18" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M21 15 C24 9 26 9 28.5 15 S33 21 35.5 15 S38 11 39 12" fill="none" stroke="var(--light)" stroke-width="2" stroke-linecap="round"/>
+  </svg></a>
+  <h1>OpticsBox</h1>
+  <div id="obxbar"></div>
+  <div class="acts"><button type="button" id="guidebtn">Guide</button><button type="button" id="themebtn" class="icon" aria-label="Switch between the light and dark theme">◐</button></div>
+</header>
+<main>
+<div class="panel" id="p-pic">
+  <div class="bar">
+    <label class="mat">chip material<select id="platsel"></select></label>
+    <div class="how" id="p-how"><span>laser coupling</span><div class="seg" id="methodseg" role="group" aria-label="Integration method"></div><select id="methodsel" aria-label="Integration method"></select></div>
+    <div class="seg views" role="group" aria-label="Picture"><button type="button" data-view="3d">3D</button><button type="button" data-view="2d">Diagram</button></div>
+  </div>
+  <div class="pic">
+    <div id="chain">
+      <div id="view3d" class="stage" role="img" aria-label="Three-dimensional view of the link: laser, coupling into the chip, Mach-Zehnder modulator with electrodes, photodiode">
+        <canvas id="c3"></canvas><canvas id="c3s"></canvas>
+        <span class="hint">drag to turn · scroll to zoom · not to scale, drive wave slowed</span>
+        <div class="tip3d" id="tip3d" hidden></div>
+        <div class="zoom"><button type="button" id="labelsbtn" aria-pressed="true">Labels</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zreset" aria-label="Reset the view">Reset</button></div>
+      </div>
+      <div id="view2d"></div>
+      <div id="keys"></div>
+    </div>
+    <div class="joint" id="p-joint"><h3>The laser-to-waveguide joint</h3><div id="xsec" style="display:contents"></div></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <ul class="warns" id="warns"></ul>
+</div>
+<div class="grid">
+  <div class="stack">
+    <div class="panel" id="p-laser"><h2>Laser</h2>
+      <div class="fields">
+        <label>wavelength (nm)<input data-f="laser.lam" data-min="300" data-max="12000" inputmode="decimal"></label>
+        <label>power (mW)<input data-f="laser.P" data-min="0.001" data-max="10000" inputmode="decimal"></label>
+      </div>
+      <details class="more"><summary>Noise</summary><div class="fields">
+        <label title="Relative intensity noise of the laser">RIN (dB/Hz)<input data-f="laser.rin" data-min="-200" data-max="-80" inputmode="decimal"></label>
+      </div></details>
+    </div>
+    <div class="panel" id="p-couple"><h2>Coupling</h2>
+      <p class="note" id="mnote"></p>
+      <div class="fields" data-m="edge hybrid epi">
+        <label class="wide">waveguide<select id="wgpreset"><option value="">custom</option></select></label>
+      </div>
+      <div data-m="edge">
+        <div class="fields" style="margin-top:10px">
+          <label title="1/e² intensity radius of the incoming spot at its waist">spot radius x (µm)<input data-f="c.w1x" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label title="1/e² intensity radius of the incoming spot at its waist">spot radius y (µm)<input data-f="c.w1y" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label>offset x (µm)<input data-f="c.dx" data-min="-100" data-max="100" inputmode="decimal"></label>
+          <label>offset y (µm)<input data-f="c.dy" data-min="-100" data-max="100" inputmode="decimal"></label>
+        </div>
+        <details class="more" id="d-couple"><summary>Mode, tilt, focus, facet</summary><div class="fields">
+          <label title="1/e² intensity radius of the waveguide mode at the facet">mode radius x (µm)<input data-f="c.w2x" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label title="1/e² intensity radius of the waveguide mode at the facet">mode radius y (µm)<input data-f="c.w2y" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label>tilt x (deg)<input data-f="c.tx" data-min="-30" data-max="30" inputmode="decimal"></label>
+          <label>tilt y (deg)<input data-f="c.ty" data-min="-30" data-max="30" inputmode="decimal"></label>
+          <label title="From the spot's waist to the facet, in air">defocus (µm)<input data-f="c.z" data-min="-2000" data-max="2000" inputmode="decimal"></label>
+          <label title="Sets the reflection of an uncoated facet">facet mode index<input data-f="c.n" data-min="1" data-max="5" inputmode="decimal"></label>
+          <label class="check wide"><input type="checkbox" data-f="c.ar">anti-reflection coated facet</label>
+        </div></details>
+      </div>
+      <div data-m="grating">
+        <div class="fields">
+          <label title="Loss at the centre wavelength with the fibre in place">peak loss (dB)<input data-f="gr.pk" data-min="0" data-max="30" inputmode="decimal"></label>
+          <label title="Full width over which the loss rises by at most 1 dB">1 dB bandwidth (nm)<input data-f="gr.bw" data-min="1" data-max="300" inputmode="decimal"></label>
+          <label>centre wavelength (nm)<input data-f="gr.lc" data-min="300" data-max="12000" inputmode="decimal"></label>
+          <label>fibre offset x (µm)<input data-f="gr.dx" data-min="-100" data-max="100" inputmode="decimal"></label>
+          <label>fibre offset y (µm)<input data-f="gr.dy" data-min="-100" data-max="100" inputmode="decimal"></label>
+          <label title="1/e² intensity radius of the fibre mode">fibre mode radius (µm)<input data-f="gr.wf" data-min="0.5" data-max="100" inputmode="decimal"></label>
+        </div>
+      </div>
+      <div data-m="hybrid">
+        <div class="fields" style="margin-top:10px">
+          <label title="1/e² intensity radius of the laser facet mode, in the plane of the chip">laser mode x (µm)<input data-f="hy.w1x" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label title="1/e² intensity radius of the laser facet mode, vertical">laser mode y (µm)<input data-f="hy.w1y" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label title="Air between the two facets">gap (µm)<input data-f="hy.gap" data-min="0" data-max="500" inputmode="decimal"></label>
+          <label title="Placement error in the plane of the chip">lateral error (µm)<input data-f="hy.dx" data-min="-100" data-max="100" inputmode="decimal"></label>
+          <label title="Error in the height of the die: solder or bond pad">bond-height error (µm)<input data-f="hy.dy" data-min="-100" data-max="100" inputmode="decimal"></label>
+          <label title="Power reflected at the laser's coupling facet">laser facet R (%)<input data-f="hy.R" data-min="0" data-max="99" inputmode="decimal"></label>
+        </div>
+        <details class="more" id="d-hy"><summary>Waveguide mode and chip facet</summary><div class="fields">
+          <label>mode radius x (µm)<input data-f="c.w2x" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label>mode radius y (µm)<input data-f="c.w2y" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label>facet mode index<input data-f="c.n" data-min="1" data-max="5" inputmode="decimal"></label>
+          <label class="check wide"><input type="checkbox" data-f="c.ar">anti-reflection coated chip facet</label>
+        </div></details>
+      </div>
+      <div data-m="epi">
+        <div class="fields" style="margin-top:10px">
+          <label title="1/e² intensity radius of the laser facet mode, in the plane of the chip">laser mode x (µm)<input data-f="ep.w1x" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label title="1/e² intensity radius of the laser facet mode, vertical">laser mode y (µm)<input data-f="ep.w1y" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label title="From the laser facet to the waveguide">gap (µm)<input data-f="ep.gap" data-min="0" data-max="500" inputmode="decimal"></label>
+          <label title="Index of what fills the gap: oxide 1.44, air 1">gap index<input data-f="ep.ng" data-min="1" data-max="4" inputmode="decimal"></label>
+          <label title="Placement of the ridge by lithography">lateral error (µm)<input data-f="ep.dx" data-min="-100" data-max="100" inputmode="decimal"></label>
+          <label title="Active layer against waveguide core: set by the buffer thickness">height error (µm)<input data-f="ep.dy" data-min="-100" data-max="100" inputmode="decimal"></label>
+          <label class="wide" title="Facet quality, tilt, reflections; 0 is ideal">excess loss (dB)<input data-f="ep.xs" data-min="0" data-max="40" inputmode="decimal"></label>
+        </div>
+        <details class="more"><summary>Waveguide mode</summary><div class="fields">
+          <label>mode radius x (µm)<input data-f="c.w2x" data-min="0.1" data-max="500" inputmode="decimal"></label>
+          <label>mode radius y (µm)<input data-f="c.w2y" data-min="0.1" data-max="500" inputmode="decimal"></label>
+        </div></details>
+      </div>
+      <div class="fields" data-m="hetero"><label class="wide">taper transition loss (dB)<input data-f="il.hetero" data-min="0" data-max="40" inputmode="decimal"></label></div>
+      <div class="fields" data-m="mono"><label class="wide">butt-joint loss (dB)<input data-f="il.mono" data-min="0" data-max="40" inputmode="decimal"></label></div>
+      <div class="fields" data-m="pwb"><label class="wide">wire-bond loss, both ends (dB)<input data-f="il.pwb" data-min="0" data-max="40" inputmode="decimal"></label></div>
+      <div class="fields" data-m="mtp"><label class="wide">coupon-to-waveguide loss (dB)<input data-f="il.mtp" data-min="0" data-max="40" inputmode="decimal"></label></div>
+    </div>
+    <div class="panel" id="p-mod"><h2>Modulator and chip</h2>
+      <div class="fields" data-p="custom">
+        <label title="Voltage from full to zero transmission"><span>V<sub>π</sub> (V)</span><input data-f="m.vpi" data-min="0.05" data-max="100" inputmode="decimal"></label>
+        <label title="Phase between the arms; 90° is quadrature">bias φ (deg)<input data-f="m.bias" data-min="0" data-max="360" inputmode="decimal"></label>
+      </div>
+      <div class="fields" data-p="material">
+        <label title="Half-wave voltage times length"><span>V<sub>π</sub>L (V·cm)</span><input data-f="plat.vpil" data-min="0.01" data-max="1000" inputmode="decimal"></label>
+        <label title="Electrode length">length L (mm)<input data-f="plat.len" data-min="0.01" data-max="100" inputmode="decimal"></label>
+        <label title="Optical loss per length in the phase shifter">loss α (dB/cm)<input data-f="plat.amod" data-min="0" data-max="1000" inputmode="decimal"></label>
+        <label title="Splitters, combiners and transitions; 0 is ideal">fixed loss (dB)<input data-f="plat.ifix" data-min="0" data-max="60" inputmode="decimal"></label>
+        <label title="Phase between the arms; 90° is quadrature">bias φ (deg)<input data-f="m.bias" data-min="0" data-max="360" inputmode="decimal"></label>
+      </div>
+      <p class="note" id="eff" style="margin:10px 0 0"></p>
+      <details class="more"><summary>Losses and electrode</summary><div class="fields">
+        <label data-p="custom" title="Loss on the chip outside the modulator">chip loss (dB)<input data-f="m.chip" data-min="0" data-max="60" inputmode="decimal"></label>
+        <label data-p="custom" title="Insertion loss at full transmission">modulator loss (dB)<input data-f="m.il" data-min="0" data-max="60" inputmode="decimal"></label>
+        <label data-p="material" title="Propagation loss of the passive waveguide">waveguide (dB/cm)<input data-f="plat.awg" data-min="0" data-max="100" inputmode="decimal"></label>
+        <label data-p="material" title="Waveguide length outside the modulator">waveguide length (cm)<input data-f="plat.path" data-min="0" data-max="1000" inputmode="decimal"></label>
+        <label title="From the output facet to the photodiode; 0 when the diode is on the chip">output coupling (dB)<input data-f="m.out" data-min="0" data-max="60" inputmode="decimal"></label>
+        <label title="Electrode termination, matched to the RF source">R in (Ω)<input data-f="m.rs" data-min="1" data-max="10000" inputmode="decimal"></label>
+      </div></details>
+    </div>
+    <div class="panel" id="p-rf"><h2>RF signal and photodiode</h2>
+      <div class="fields">
+        <label>RF input (dBm)<input data-f="d.pin" data-min="-120" data-max="40" inputmode="decimal"></label>
+        <label>bandwidth (Hz)<input data-f="d.bw" data-min="1" data-max="1e11" inputmode="decimal"></label>
+      </div>
+      <details class="more"><summary>Photodiode</summary><div class="fields">
+        <label data-p="custom">responsivity (A/W)<input data-f="d.resp" data-min="0.001" data-max="2" inputmode="decimal"></label>
+        <label data-p="material">responsivity (A/W)<input data-f="plat.resp" data-min="0.001" data-max="2" inputmode="decimal"></label>
+        <label title="Load on the photodiode, with no extra matching resistor">load R (Ω)<input data-f="d.rl" data-min="1" data-max="10000" inputmode="decimal"></label>
+      </div></details>
+    </div>
+  </div>
+  <div class="stack">
+    <details class="panel" id="d-cmp" open><summary>Integration methods on this chip</summary>
+      <p class="note" id="cmpnote"></p>
+      <div class="tablewrap"><table id="cmp"></table></div>
+      <table id="plat-info"></table>
+    </details>
+    <details class="panel" id="d-rf" open><summary>RF output</summary>
+      <div class="plots"><div><div class="legend"><span><i style="--k:var(--accent)"></i>signal (each of two tones)</span><span><i class="dash" style="--k:var(--light)"></i>third-order product</span><span><i class="dash" style="--k:var(--muted)"></i>noise in the bandwidth</span></div><div id="pl-sfdr"></div></div>
+      <div><div class="legend"><span><i style="--k:var(--accent)"></i>link gain (dB)</span><span><i style="--k:var(--light)"></i>noise figure (dB)</span></div><div id="pl-gain"></div></div></div>
+      <div class="stats" id="stats2"></div>
+    </details>
+    <details class="panel" id="d-tol"><summary>Alignment tolerance</summary>
+      <p class="note" id="tolnote"></p>
+      <div class="legend" id="tollegend"></div>
+      <div class="plots"><div id="pl-off"></div><div id="pl-tilt"></div></div>
+    </details>
+    <details class="panel" id="d-budget"><summary>Power and noise budget</summary><div class="tablewrap"><table id="budget"></table></div></details>
+    <details class="panel formulas"><summary>Equations and conventions</summary>
+      <p>Continuous-wave laser, intensity modulation, direct detection. Powers are optical unless marked RF; dBm is decibels relative to 1 mW. Radii are 1/e² intensity radii; mode radii are Gaussian approximations, not a mode solver.</p>
+      <p>Edge and hybrid coupling: both fields are Gaussian, E ∝ exp(−x²/w² − jkx²/2R) with offset d and tilt θ on the incoming one; each axis is the normalised overlap <code>η = |∫E1 E2* dx|² / (∫|E1|² ∫|E2|²)</code>, and η = η<sub>x</sub>η<sub>y</sub>. For equal radii an offset gives <code>exp(−d²/w²)</code>. An uncoated facet multiplies by <code>1 − ((n − 1)/(n + 1))²</code>. For a laser die the air gap is the defocus, and the laser facet multiplies by 1 − R. For a grown laser the gap has index n (defocus gap/n) and one excess loss in dB is added.</p>
+      <p>Grating coupler: <code>loss(dB) = peak + (2(λ − λc)/Δλ<sub>1dB</sub>)² + 4.343 d²/w<sub>f</sub>²</code>. Other methods: one fixed loss in dB.</p>
+      <p>Material: <code>Vπ = VπL / L</code>, modulator loss <code>fixed + αL</code>, chip loss <code>α<sub>wg</sub> × length</code>.</p>
+      <p>Mach–Zehnder: <code>P = P_max (1 + cos(φ + πv/Vπ))/2</code>, photocurrent <code>I = ℜP</code>.</p>
+      <p>Small-signal gain (matched electrode R<sub>in</sub>, photodiode straight into R<sub>L</sub>): <code>g = (ℜ P_max sin φ · π / 2Vπ)² R_in R_L</code>.</p>
+      <p>Output noise per hertz: <code>(1 + g) kT0 + 2 e I_dc R_L + 10^(RIN/10) I_dc² R_L</code>, T0 = 290 K. Noise figure <code>N_out / (g kT0)</code>.</p>
+      <p>Two equal tones of phase amplitude x = πv/Vπ: each tone ∝ <code>2 J1(x) J0(x)</code>, third-order product ∝ <code>2 J1(x) J2(x)</code>; so the input intercept is <code>IIP3 = 4 Vπ² / (π² R_in)</code> and <code>SFDR = ⅔ (OIP3 − N_out)</code> in dB·Hz^⅔.</p>
+      <p>Not included yet: electrode and photodiode bandwidth, optical amplifiers, balanced detection, phase noise, reflections between facets, taper length, wavelength dependence of the material values.</p>
+    </details>
+    <details class="panel" id="d-src"><summary>Sources of the typical values</summary>
+      <p class="note">Typical published values near 1550 nm, not a design kit. Numbers in square brackets point here.</p>
+      <ol id="sources"></ol>
+    </details>
+    <details class="panel"><summary id="checksum">Checks</summary><ul class="checks" id="checks"></ul></details>
+  </div>
+</div>
+</main>
+<script id="obx-main">
+// ---------- OBX shell: projects, header, guided examples (shared; edit shell/obx-shell.js, then run tools/build.py) ----------
+// Every page carries an identical copy of this block inside its main script (so a page saved on its own still works).
+// Projects live in localStorage: "obx-projects" is the index [{id, tool, name, created, opened, thumb}], and
+// "obx-p:<id>" holds each project's data (whatever the tool saves). Everything is wrapped in try/catch, so the pages
+// still work, without saving, when storage is blocked.
+const OBX = (() => {
+  const TOOLS = {
+    chip: {name: "Chip circuits", page: "OpticsBox.html", icon: "▭", group: "pic"},
+    rflink: {name: "Laser-to-chip RF link", page: "rflink.html", icon: "∿", group: "pic"},
+    beams: {name: "Beams & cavities", page: "beams.html", icon: "◎", group: "fso"},
+    align: {name: "Alignment", page: "align.html", icon: "⌖", group: "fso"},
+    lattice: {name: "Lattice explorer", page: "lattice.html", icon: "⬡", group: "fso", soon: true},     // soon: shown on the home page as "coming soon", not published
+  };
+  const IDX = "obx-projects", KEY = id => "obx-p:" + id, CUR = tool => "obx-current-" + tool;
+  let ok = true;
+  const ls = {
+    get(k) { try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { ok = false; return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+  try { const t = "obx-test"; localStorage.setItem(t, "1"); localStorage.removeItem(t); } catch (e) { ok = false; }
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const list = () => { const a = ls.get(IDX); return Array.isArray(a) ? a.filter(p => p && p.id && TOOLS[p.tool]) : []; };
+  const setList = a => ls.set(IDX, a);
+  const meta = id => list().find(p => p.id === id) || null;
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function create(tool, name, data, thumb) {
+    const id = newId(), now = Date.now();
+    ls.set(KEY(id), data);
+    setList([{id, tool, name: name || "Untitled", created: now, opened: now, thumb: thumb || ""}, ...list()]);
+    return id;
+  }
+  function patch(id, f) { const a = list(), p = a.find(q => q.id === id); if (!p) return null; f(p); setList(a); return p; }
+  const api = {
+    TOOLS, esc,
+    get available() { return ok; },
+    list, meta,
+    load: id => ls.get(KEY(id)),
+    create,
+    save(id, data, thumb) { if (!id) return; ls.set(KEY(id), data); patch(id, p => { p.opened = Date.now(); if (thumb != null) p.thumb = thumb; }); },
+    rename(id, name) { name = String(name || "").trim().slice(0, 120); if (name) patch(id, p => p.name = name); },
+    touch(id) { patch(id, p => p.opened = Date.now()); },
+    duplicate(id) { const p = meta(id); if (!p) return null; return create(p.tool, p.name + " (copy)", ls.get(KEY(id)), p.thumb); },
+    remove(id) { ls.del(KEY(id)); setList(list().filter(p => p.id !== id)); },
+    url: (tool, id, extra) => TOOLS[tool].page + (id ? "?p=" + encodeURIComponent(id) : "") + (extra || ""),
+    // ---- files: one project, or all of them as a backup ----
+    exportOne(id) { const p = meta(id); return p && {format: "opticsbox-project", version: 1, project: {...p, data: ls.get(KEY(id))}}; },
+    exportAll() { return {format: "opticsbox-backup", version: 1, saved: new Date().toISOString(), projects: list().map(p => ({...p, data: ls.get(KEY(p.id))}))}; },
+    importFile(obj) {      // returns the ids of the projects added (always as new projects, nothing is overwritten)
+      const items = obj && obj.format === "opticsbox-project" ? [obj.project] : obj && obj.format === "opticsbox-backup" && Array.isArray(obj.projects) ? obj.projects : null;
+      if (!items) throw new Error("This is not an OpticsBox project file.");
+      const ids = [];
+      for (const it of items.slice().reverse()) if (it && TOOLS[it.tool] && it.data != null) {
+        const id = create(it.tool, it.name, it.data, typeof it.thumb === "string" && it.thumb.length < 60000 ? it.thumb : "");
+        ids.push(id);
+      }
+      return ids;
+    },
+    download(name, text, type = "application/json") {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    },
+    fileName: (name, ext = ".json") => (String(name || "project").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "project") + ext,
+    // A page opened inside a frame (claude.ai) or saved as a single file has no landing page next to it.
+    get home() { try { return window.top === window && !window.OBX_START; } catch (e) { return false; } },
+    // ---- opening a page: which project? ----
+    // ?p=<id> opens that project; ?new=<template> (or ?new=blank) makes a new one; otherwise the tool's last project.
+    // opts.template(tid) → {name, data} | null, opts.blank() → {name, data}, opts.incoming() → {name, data} | null
+    // (e.g. a share link), opts.legacy() → {name, data} | null (state saved before projects existed).
+    boot(tool, opts) {
+      const q = new URLSearchParams(location.search);
+      let id = null, made = null, tid = null;
+      const make = (src, t) => { made = src; tid = t || null; id = create(tool, src.name, src.data, ""); };
+      const inc = opts.incoming && opts.incoming();
+      if (inc) make(inc);
+      else if (q.get("new")) { tid = q.get("new"); make((tid !== "blank" && opts.template && opts.template(tid)) || opts.blank(), tid); }
+      else if (q.get("p") && meta(q.get("p")) && ls.get(KEY(q.get("p"))) != null) id = q.get("p");
+      else {
+        const cur = ls.get(CUR(tool));
+        if (cur && meta(cur) && ls.get(KEY(cur)) != null) id = cur;
+        else { const old = opts.legacy && opts.legacy(); make(old || opts.blank()); }
+      }
+      ls.set(CUR(tool), id); api.touch(id);
+      if (ok && (q.get("p") !== id || q.get("new"))) { try { history.replaceState(null, "", location.pathname + "?p=" + encodeURIComponent(id)); } catch (e) {} }
+      return {id, data: made ? made.data : ls.get(KEY(id)), isNew: !!made, template: tid};
+    },
+    // ---- header: home link, tool name, editable project name, export ----
+    header(el, tool, id, onExport) {
+      if (!el) return;
+      const p = meta(id), T = TOOLS[tool];
+      el.classList.add("obx-bar");
+      el.innerHTML = (api.home ? `<a class="obx-home" href="index.html" title="All tools and projects">⌂ Home</a><span class="obx-sep" aria-hidden="true">›</span>` : "") +
+        `<span class="obx-tool">${esc(T.name)}</span><span class="obx-sep" aria-hidden="true">›</span>` +
+        `<input class="obx-name" aria-label="Project name" maxlength="120" value="${esc(p ? p.name : "Untitled")}">` +
+        `<button type="button" class="obx-exp" title="Save this project as a .json file (open it again from the OpticsBox home page)">Export</button>` +
+        (ok ? "" : `<span class="obx-warn" title="The browser is blocking storage, so nothing is kept after you close the page. Use Export.">not saved</span>`);
+      const inp = el.querySelector(".obx-name");
+      inp.addEventListener("change", () => { api.rename(id, inp.value); const m = meta(id); if (m) inp.value = m.name; });
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });
+      el.querySelector(".obx-exp").onclick = () => { if (onExport) return onExport(); const f = api.exportOne(id); if (f) api.download(api.fileName(f.project.name), JSON.stringify(f, null, 1)); };
+    },
+    // ---- guided examples: {name, steps: [{text, el?: selector to highlight, act?: fn, actLabel?, enter?: fn run when the step shows}]} ----
+    // Next runs a step's "Show me" change if it hasn't been made yet, so later steps can rely on it (each change runs once).
+    tour(guide) {
+      api.endTour();
+      let i = 0;
+      const done = new Set();
+      const box = document.createElement("div"); box.className = "obx-tour"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Guided example: " + guide.name);
+      document.body.appendChild(box);
+      const clear = () => document.querySelectorAll(".obx-hl").forEach(e => e.classList.remove("obx-hl"));
+      const run = k => { const s = guide.steps[k]; if (!s.act || done.has(k)) return; done.add(k); try { s.act(); } catch (e) { console.error(e); } };
+      const show = () => {
+        const s = guide.steps[i], last = i === guide.steps.length - 1; clear();
+        box.innerHTML = `<div class="obx-tour-h"><b>${esc(guide.name)}</b><span>${i + 1} / ${guide.steps.length}</span><button type="button" class="obx-x" aria-label="Close the walkthrough">✕</button></div>
+          <div class="obx-tour-t" aria-live="polite">${s.text}</div>
+          <div class="obx-tour-b">${s.act ? `<button type="button" class="obx-act" ${done.has(i) ? "disabled" : ""}>${done.has(i) ? "Done ✓" : esc(s.actLabel || "Show me")}</button>` : ""}<span style="flex:1"></span>
+          <button type="button" class="obx-back" ${i ? "" : "disabled"}>Back</button><button type="button" class="obx-next primary" title="${s.act && !done.has(i) ? "Makes this step's change, then goes on" : ""}">${last ? "Done" : s.act && !done.has(i) ? "Apply & next" : "Next"}</button></div>`;
+        box.querySelector(".obx-x").onclick = api.endTour;
+        box.querySelector(".obx-back").onclick = () => { if (i) { i--; show(); } };
+        box.querySelector(".obx-next").onclick = () => { run(i); if (!last) { i++; show(); } else api.endTour(); };
+        const a = box.querySelector(".obx-act"); if (a) a.onclick = () => { run(i); a.textContent = "Done ✓"; a.disabled = true; const n = box.querySelector(".obx-next"); if (!last) n.textContent = "Next"; n.focus({preventScroll: true}); };
+        if (s.enter) { try { s.enter(); } catch (e) { console.error(e); } }      // e.g. switch to the tab the step talks about
+        const t = s.el && document.querySelector(s.el);
+        // on a phone the box covers the bottom of the screen, so bring the highlighted part to the middle
+        if (t) { t.classList.add("obx-hl"); try { t.scrollIntoView({block: innerWidth < 700 ? "center" : "nearest", behavior: "smooth"}); } catch (e) {} }
+        box.querySelector(".obx-next").focus({preventScroll: true});      // keep the keyboard in the box after the rebuild
+      };
+      const onKey = e => { if (e.key === "Escape") api.endTour(); };
+      document.addEventListener("keydown", onKey);
+      api.endTour = () => { clear(); box.remove(); document.removeEventListener("keydown", onKey); api.endTour = () => {}; };
+      show();
+    },
+    endTour() {},
+  };
+  const css = document.createElement("style");
+  // Look: the header is a plain breadcrumb and the walkthrough a bordered card; colours come from each page's tokens.
+  css.textContent = `.obx-bar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 14px; color: var(--muted); min-width: 0; max-width: 100%; }
+.obx-bar .obx-home { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--rail); text-underline-offset: 3px; padding: 2px 4px 2px 0; }
+.obx-bar .obx-home:hover { color: var(--accent); text-decoration-color: currentColor; }
+.obx-bar .obx-tool { padding: 0 2px; white-space: nowrap; }
+.obx-bar .obx-sep { opacity: .55; }
+.obx-bar .obx-name { font: 600 14px/1.3 var(--f-display); color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 3px 6px; width: min(240px, 52vw); }
+.obx-bar .obx-name:hover { border-color: var(--line); background: var(--panel); }
+.obx-bar .obx-name:focus { border-color: var(--accent); background: var(--panel); outline: none; }
+.obx-bar .obx-exp { font-size: 13px; padding: 2px 10px; border-radius: 4px; }
+.obx-bar .obx-warn { color: var(--bad); font-size: 13px; padding: 0 6px; }
+header.top .brand div:has(> h1) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+@media (max-width: 599px) { header.top:has(.obx-bar) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.obx-hl { outline: 2px solid var(--accent) !important; outline-offset: 3px; border-radius: 3px; }
+@media (max-width: 520px) { .obx-bar .obx-tool { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; } }
+.obx-tour { position: fixed; z-index: 90; right: 16px; bottom: 16px; width: min(380px, calc(100vw - 32px)); color: var(--ink); overflow: hidden;
+  background: var(--panel); border: 1px solid var(--ink); border-radius: 5px; padding: 14px 16px 13px; font: 15px/1.5 var(--f-display); }
+.obx-tour-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.obx-tour-h b { flex: 1; font: 600 15px/1.35 var(--f-head); }
+.obx-tour-h span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.obx-tour .obx-x { border: 0; background: transparent; color: var(--muted); padding: 2px 6px; }
+.obx-tour .obx-x:hover { color: var(--ink); background: var(--field); }
+.obx-tour-t { margin-bottom: 12px; } .obx-tour-t b { color: var(--accent); }
+.obx-tour-b { display: flex; gap: 6px; align-items: center; }
+.obx-tour-b button { border-radius: 4px; }
+.obx-tour-b button:disabled { opacity: .5; cursor: default; }`;
+  document.head.appendChild(css);
+  return api;
+})();
+// ---------- end of OBX shell ----------
+// ---------- OBX optics core: ABCD matrices and Gaussian beams (shared; edit shell/obx-optics.js, then run tools/build.py) ----------
+// Pure maths, no DOM. Pages that use it (beams.html, align.html) carry an identical copy.
+// Conventions (stated in the UI and README):
+//  · Ray vector [x, θ] with the REAL slope θ = dx/dz (Saleh & Teich). An interface n1 → n2 is [[1, 0], [0, n1/n2]],
+//    so det(M) = n1/n2 and a slab of thickness d and index n (in air) acts like free space of length d/n.
+//    (Siegman uses reduced slopes n·θ, which makes every det = 1; the beam results are the same.)
+//  · Complex beam parameter, field ∝ exp(−jkz): 1/q = 1/R − j·λ/(π·n·w²), with λ the VACUUM wavelength and n the local
+//    index. At a waist q = j·z_R, and q(z) = (z − z_waist) + j·z_R with z_R = π·n·w0²/λ.
+//  · q2 = (A·q1 + B)/(C·q1 + D) holds with these real-slope matrices when q is taken in the local medium as above.
+//  · Gouy phase accumulated through a system: ψ = −arg(A + B/q1) (= atan(L/z_R) for length L of free space from a waist).
+//  · Mirrors are unfolded: a mirror of radius R (R > 0 concave, focusing) is [[1, 0], [−2/R_e, 1]], with
+//    R_e = R·cos θ in the tangential plane and R/cos θ in the sagittal plane (θ = angle of incidence).
+//  · Thin lens f > 0 converging: [[1, 0], [−1/f, 1]].
+//  · Augmented 3×3 matrices [[A, B, E], [C, D, F], [0, 0, 1]] act on [x, θ, 1] and carry misalignment (Siegman §15.4):
+//    an element displaced by Δ: E = Δ(1 − A), F = −CΔ; tilted by δ (lens-like elements): E = −Bδ, F = δ(1 − D);
+//    a mirror tilted by α deflects the unfolded beam by F = 2α (tilt about the axis normal to the plane of incidence).
+//    Optional: a mirror tilted by α OUT of the plane of incidence (about the axis that lies in the plane of incidence and
+//    in the mirror surface) deflects by 2α·cos(AOI), in the sagittal plane (reflection law r′ = r − 2(r·n)n).
+//    Composition works like 2×2: M_total = M_n ··· M_1. The 2×2 part (A B C D) is the same as without misalignment.
+const OPT = (() => {
+  const mul2 = (P, Q) => [[P[0][0] * Q[0][0] + P[0][1] * Q[1][0], P[0][0] * Q[0][1] + P[0][1] * Q[1][1]],
+                          [P[1][0] * Q[0][0] + P[1][1] * Q[1][0], P[1][0] * Q[0][1] + P[1][1] * Q[1][1]]];
+  const mul3 = (P, Q) => P.map((r, i) => [0, 1, 2].map(j => r[0] * Q[0][j] + r[1] * Q[1][j] + r[2] * Q[2][j]));
+  const I2 = () => [[1, 0], [0, 1]], I3 = () => [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const aug = (M, E = 0, F = 0) => [[M[0][0], M[0][1], E], [M[1][0], M[1][1], F], [0, 0, 1]];
+  const abcd = M3 => [[M3[0][0], M3[0][1]], [M3[1][0], M3[1][1]]];
+  const det2 = M => M[0][0] * M[1][1] - M[0][1] * M[1][0];
+  // ---- elements (lengths in any one unit, e.g. mm; angles in rad) ----
+  // Inside a medium of index n, with real slopes, propagation is [[1, d], [0, 1]] (the beam there uses q with that n);
+  // a slab seen from outside (interface, d, interface) is [[1, d·n0/n], [0, 1]]: use slab().
+  const prop = d => [[1, d], [0, 1]];
+  const lens = f => [[1, 0], [-1 / f, 1]];
+  const interfaceFlat = (n1, n2) => [[1, 0], [0, n1 / n2]];
+  const interfaceCurved = (n1, n2, R) => [[1, 0], [(n1 - n2) / (n2 * R), n1 / n2]];     // R > 0: centre of curvature after the surface
+  const slab = (d, n, n0 = 1) => mul2(interfaceFlat(n, n0), mul2(prop(d), interfaceFlat(n0, n)));    // = [[1, d·n0/n], [0, 1]]
+  const thickLens = (R1, R2, d, n, n0 = 1) => mul2(interfaceCurved(n, n0, R2), mul2(prop(d), interfaceCurved(n0, n, R1)));
+  const mirrorRe = (R, aoi = 0, plane = "t") => plane === "t" ? R * Math.cos(aoi) : R / Math.cos(aoi);
+  const mirror = (R, aoi = 0, plane = "t") => (isFinite(R) && R !== 0 ? [[1, 0], [-2 / mirrorRe(R, aoi, plane), 1]] : I2());
+  // ---- misalignment (augmented) ----
+  const misaligned = (M, dx = 0, tilt = 0) => aug(M, dx * (1 - M[0][0]) - M[0][1] * tilt, -M[1][0] * dx + tilt * (1 - M[1][1]));
+  // outOfPlane = true: the tilt is about the in-plane axis (deflection 2·tilt·cos aoi, normally used with plane "s").
+  const mirrorMis = (R, aoi, plane, dx = 0, tilt = 0, outOfPlane = false) => { const M = mirror(R, aoi, plane);
+    return aug(M, 0, -M[1][0] * dx + 2 * tilt * (outOfPlane ? Math.cos(aoi || 0) : 1)); };
+  // ---- Gaussian beam: q in the same length unit as λ is converted to (pass λ in that unit) ----
+  const C = (re, im = 0) => [re, im];
+  const cadd = (a, b) => [a[0] + b[0], a[1] + b[1]], cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  const cdiv = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+  const cscale = (a, s) => [a[0] * s, a[1] * s];
+  const qWaist = (w0, lam, n = 1) => C(0, Math.PI * n * w0 * w0 / lam);       // q = j·z_R at the waist
+  const qFrom = (w, R, lam, n = 1) => cdiv(C(1), C(isFinite(R) && R !== 0 ? 1 / R : 0, -lam / (Math.PI * n * w * w)));
+  const qApply = (M, q) => cdiv(cadd(cscale(q, M[0][0]), C(M[0][1])), cadd(cscale(q, M[1][0]), C(M[1][1])));
+  function beam(q, lam, n = 1) {      // w, R (Infinity when flat), distance to the waist (z − z_w), z_R, w0
+    const iq = cdiv(C(1), q), zR = q[1], w0 = Math.sqrt(Math.max(0, zR) * lam / (Math.PI * n));
+    return {w: Math.sqrt(-lam / (Math.PI * n * iq[1])), R: Math.abs(iq[0]) < 1e-300 ? Infinity : 1 / iq[0], z: q[0], zR, w0};
+  }
+  const gouy = (M, q1) => -Math.atan2(...(v => [v[1], v[0]])(cadd(C(M[0][0]), cdiv(C(M[0][1]), q1))));
+  // ---- resonators: round-trip matrix M → stability, own mode ----
+  function cavityMode(M, lam, n = 1) {     // the self-consistent q at the reference plane, or null if unstable
+    const [[A, B], [Cc, D]] = M, m = (A + D) / 2;
+    if (!(Math.abs(m) < 1) || B === 0) return null;
+    // 1/q = (D − A)/(2B) − j·sqrt(1 − m²)/|B|·sign … chosen so that Im(1/q) < 0 (a real beam)
+    const re = (D - A) / (2 * B), im = Math.sqrt(1 - m * m) / Math.abs(B);
+    return cdiv(C(1), C(re, -im));
+  }
+  const stability = M => (M[0][0] + M[1][1]) / 2;       // stable when |m| < 1
+  // Two-mirror cavity of length L (in index n), mirror radii R1, R2 (Infinity = flat): g-parameters, waist size and its
+  // distance from mirror 1, spot sizes on the mirrors, round-trip Gouy phase (Siegman ch. 19). The symmetric confocal
+  // cavity (g1 = g2 = 0) has M_rt = −I, so its mode is taken as the limit: w0² = λL/(2πn) at the centre.
+  function twoMirror(L, R1, R2, lam, n = 1) {
+    const g1 = 1 - L / R1, g2 = 1 - L / R2, G = g1 * g2, k = lam * L / (Math.PI * n);
+    const out = {g1, g2, stable: G > 0 && G < 1, edge: Math.abs(G) < 1e-12 || Math.abs(G - 1) < 1e-12};
+    if (Math.abs(g1) < 1e-12 && Math.abs(g2) < 1e-12) return {...out, stable: true, w0: Math.sqrt(k / 2), z1: L / 2, w1: Math.sqrt(k), w2: Math.sqrt(k), gouyRT: Math.PI};
+    if (!(G > 0 && G < 1)) return out;
+    const den = g1 + g2 - 2 * G;
+    return {...out, w0: Math.sqrt(k * Math.sqrt(G * (1 - G)) / Math.abs(den)), z1: L * g2 * (1 - g1) / den,
+      w1: Math.sqrt(k * Math.sqrt(g2 / (g1 * (1 - G)))), w2: Math.sqrt(k * Math.sqrt(g1 / (g2 * (1 - G)))),
+      gouyRT: 2 * Math.acos((g1 < 0 ? -1 : 1) * Math.sqrt(G))};
+  }
+  // ---- added for beams.html ----
+  // An element of physical length Lz (slab, thick lens) displaced by dx and tilted by δ about its entrance plane:
+  // in the element's own frame x_e = x − dx, θ_e = θ − δ, and its axis has moved by dx + δ·Lz at the exit, so
+  // E = dx(1 − A) − B·δ + Lz·δ, F = −C·dx + δ(1 − D). With Lz = 0 this is misaligned(). (A tilted slab in air:
+  // E = d·δ(1 − 1/n), the textbook lateral shift of a plane-parallel plate.)
+  const misalignedLen = (M, dx = 0, tilt = 0, Lz = 0) => aug(M, dx * (1 - M[0][0]) - M[0][1] * tilt + Lz * tilt, -M[1][0] * dx + tilt * (1 - M[1][1]));
+  // Power coupling of two fundamental Gaussian beams on the same axis, both given at the same plane (same λ, medium n).
+  // Per transverse axis (1-D overlap integral of exp(−x²/w² − jkx²/2R) fields):
+  //   η₁ = 2 / sqrt((w1/w2 + w2/w1)² + (π·n·w1·w2/λ)²·(1/R1 − 1/R2)²)
+  // A round beam is η₁² = 4 / ((w1/w2 + w2/w1)² + (π·n·w1·w2/λ)²(1/R1 − 1/R2)²) (Kogelnik); an astigmatic pair is η₁(t)·η₁(s).
+  function overlap1(q1, q2, lam, n = 1) {
+    const a = cdiv(C(1), q1), b = cdiv(C(1), q2), k = Math.PI * n / lam;
+    const u1 = -a[1] * k, u2 = -b[1] * k;                   // 1/w² of each beam
+    if (!(u1 > 0 && u2 > 0)) return 0;
+    const w1 = 1 / Math.sqrt(u1), w2 = 1 / Math.sqrt(u2), X = (w1 / w2 + w2 / w1) ** 2 + (k * w1 * w2 * (a[0] - b[0])) ** 2;
+    return 2 / Math.sqrt(X);
+  }
+  const overlap = (q1, q2, lam, n = 1, q1s = q1, q2s = q2) => overlap1(q1, q2, lam, n) * overlap1(q1s, q2s, lam, n);
+  // One thin lens that turns a waist w1 into a waist w2 a distance D further on (Kogelnik & Li 1966):
+  // f0 = π·n·w1·w2/λ, d1 = f + (w1/w2)·s, d2 = f + (w2/w1)·s with s = ±sqrt(f² − f0²) and d1 + d2 = D.
+  // Returns [{f, d1, d2}] (d1: waist 1 → lens, d2: lens → waist 2); usually one converging and one diverging lens.
+  function matchLens(w1, w2, D, lam, n = 1) {
+    const f0 = Math.PI * n * w1 * w2 / lam, r = w1 / w2 + w2 / w1, a = r * r - 4, out = [];
+    let roots = [];
+    if (Math.abs(a) < 1e-12) { if (D !== 0) roots = [(D * D + r * r * f0 * f0) / (4 * D)]; }
+    else { const disc = 16 * D * D + 4 * a * (D * D + r * r * f0 * f0); if (disc >= 0) { const s = Math.sqrt(disc); roots = [(-4 * D + s) / (2 * a), (-4 * D - s) / (2 * a)]; } }
+    for (const f of roots) {
+      if (!isFinite(f) || Math.abs(f) < f0 * (1 - 1e-12)) continue;
+      const s = (D - 2 * f) / r;
+      out.push({f, d1: f + (w1 / w2) * s, d2: f + (w2 / w1) * s});
+    }
+    return out;
+  }
+  return {mul2, mul3, I2, I3, aug, abcd, det2, prop, lens, interfaceFlat, interfaceCurved, slab, thickLens, mirror, mirrorRe,
+    misaligned, mirrorMis, C, cadd, cmul, cdiv, cscale, qWaist, qFrom, qApply, beam, gouy, cavityMode, stability, twoMirror,
+    misalignedLen, overlap1, overlap, matchLens};
+})();
+// ---------- end of OBX optics core ----------
+// ---------- physics (no DOM) ----------
+const KB = 1.380649e-23, QE = 1.602176634e-19, T0 = 290;
+const dbm = w => 10 * Math.log10(w * 1000), fromDbm = d => Math.pow(10, d / 10) / 1000, lin = db => Math.pow(10, db / 10);
+// ---- laser into waveguide: overlap of two Gaussian fields (the same expression as the alignment page's fibre coupling) ----
+// u(x) ∝ exp(−a x²), a = jk/(2q). Incoming beam offset d, tilted θ at the facet; q = [distance from its waist, Rayleigh range].
+function overlap1D(q1, q2, k, d, th) {
+  const a1 = OPT.cmul([0, k / 2], OPT.cdiv([1, 0], q1)), a2 = OPT.cmul([0, k / 2], OPT.cdiv([1, 0], q2));
+  const A = [a1[0] + a2[0], a1[1] - a2[1]], B = [2 * a1[0] * d, 2 * a1[1] * d - k * th];
+  const e = OPT.cdiv(OPT.cmul(B, B), [4 * A[0], 4 * A[1]]);
+  return 2 * Math.sqrt(a1[0] * a2[0]) / Math.hypot(A[0], A[1]) * Math.exp(2 * (e[0] - a1[0] * d * d));
+}
+const fresnelT = n => 1 - ((n - 1) / (n + 1)) ** 2;
+// c: spot radii w1x/w1y, mode radii w2x/w2y, offsets dx/dy (all µm), tilts tx/ty (degrees), defocus z (µm), ar, n; lam in nm
+function coupling(c, lam) {
+  const L = lam / 1000, k = 2 * Math.PI / L, zr = w => Math.PI * w * w / L, rad = Math.PI / 180;
+  const x = overlap1D([c.z, zr(c.w1x)], [0, zr(c.w2x)], k, c.dx, c.tx * rad), y = overlap1D([c.z, zr(c.w1y)], [0, zr(c.w2y)], k, c.dy, c.ty * rad);
+  const facet = c.ar ? 1 : fresnelT(c.n);
+  return {x, y, facet, overlap: x * y, eta: x * y * facet};
+}
+// extra offset (µm) or tilt (deg) from perfect alignment, on one axis, that costs 1 dB
+function tolerance1dB(c, lam, key) {
+  const base = {...c, dx: 0, dy: 0, tx: 0, ty: 0}, f = v => coupling({...base, [key]: v}, lam).eta, ref = f(0) * Math.pow(10, -0.1);
+  let hi = 1e-3; while (f(hi) > ref && hi < 1e4) hi *= 2;
+  let lo = 0; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (f(m) > ref) lo = m; else hi = m; }
+  return lo;
+}
+// ---- literature behind the typical values (numbered as in the text) ----
+const SOURCES = [
+  {ref: "R. Marchetti et al., “High-efficiency grating-couplers: demonstration of a new design strategy”, Sci. Rep. 7 (2017)", url: "https://doi.org/10.1038/s41598-017-16505-z", gives: "uniform gratings: bandwidth 30–40 nm, efficiency usually below 61 %; measured 220 nm gratings without a back reflector include −2.7 dB (apodized) and −1.6 dB (poly-Si overlay); their apodized 260 nm grating −0.9 to −1.1 dB over 38.8 nm; fibre mode-field diameter 10.4 µm; 220 nm Si on 2 µm buried oxide; 3–4.5 dB/cm measured on their 260 nm chips"},
+  {ref: "Z. Zhou et al., “Prospects and applications of on-chip lasers”, eLight 3, 1 (2023)", url: "https://doi.org/10.1186/s43593-022-00027-x", gives: "active–passive coupling loss: hybrid 2–8 dB, heterogeneous 0.2–0.5 dB, butt-joint regrowth 0.1–0.5 dB (assumed there)"},
+  {ref: "J. Wang et al., “Scalable single-microring hybrid III-V/Si lasers…”, arXiv:2405.09020 (2024)", url: "https://arxiv.org/abs/2405.09020", gives: "III-V facet mode 4.0 × 1.2 µm (1/e² diameter), SiN interposer 5.0 × 1.2 µm; simulated: ±0.5 µm costs about 1 dB sideways and 6.35 dB vertically; coated facet reflects 0.005 %; measured III-V to Si edge coupling 3.9 dB"},
+  {ref: "A. Shams-Ansari et al., “Electrically pumped laser transmitter integrated on thin-film lithium niobate”, Optica 9, 408 (2022)", url: "https://arxiv.org/abs/2111.08473", gives: "flip-chip DFB laser butt-coupled to thin-film LN: about 5 dB measured; gap of 1.2 µm studied"},
+  {ref: "M. Blaicher et al., “Hybrid multi-chip assembly of optical communication engines by in situ 3D nano-lithography”, Light Sci. Appl. 9 (2020)", url: "https://doi.org/10.1038/s41377-020-0272-5", gives: "photonic wire bonds: 0.73 ± 0.15 dB over 100 on-chip silicon bridges; 3.6–5.3 dB per bond in a laser module with a damaged etch; chips placed to about 10 µm"},
+  {ref: "M. R. Billah et al., “Hybrid integration of silicon photonics circuits and InP lasers by photonic wire bonding”, Optica 5 (2018)", url: "https://arxiv.org/abs/1802.03454", gives: "InP laser to silicon chip by wire bond: down to 0.4 dB"},
+  {ref: "M. Kiewiet et al., “Micro-transfer printed … laser integration at 800 nm on a silicon nitride platform”, arXiv:2504.16993 (2025)", url: "https://arxiv.org/abs/2504.16993", gives: "transfer-printed III-V to SiN: 86–92 % simulated (0.36–0.66 dB), above 50 % within ±1 µm sideways; vertical tolerance ±0.2 µm (800 nm, not measured at 1550 nm)"},
+  {ref: "T. Komljenovic et al., “Heterogeneous silicon photonic integrated circuits”, J. Lightwave Technol. 34, 20 (2016)", url: "https://optoelectronics.ece.ucsb.edu/sites/default/files/2017-06/Komljenovic15jlt.pdf", gives: "silicon waveguides below 0.5–1 dB/cm; Si–Si₃N₄ transition 0.4–0.8 dB; Si₃N₄ record 0.045 dB/m; III-V photodiode on silicon 0.95 A/W internal"},
+  {ref: "T. Komljenovic et al., “Photonic integrated circuits using heterogeneous integration on silicon”, Proc. IEEE (2018)", url: "https://optoelectronics.ece.ucsb.edu/sites/default/files/2019-01/komljenovic18ip_reduced.pdf", gives: "Ge waveguide photodiodes 0.74–0.8 A/W; bonded III-V on Si modulator 0.047 V·cm"},
+  {ref: "A. Rahim et al., “Taking silicon photonics modulators to a higher performance level”, Adv. Photonics 3, 024003 (2021)", url: "https://doi.org/10.1117/1.AP.3.2.024003", gives: "silicon carrier-depletion modulators: about 2 V·cm, 10–30 dB/cm"},
+  {ref: "D. Zhu et al., “Integrated photonics on thin-film lithium niobate”, Adv. Opt. Photonics 13 (2021)", url: "https://arxiv.org/abs/2102.11956", gives: "indices at 1550 nm: Si 3.49, SiNx 2.00, SiO₂ 1.44, LiNbO₃ 2.21/2.13; LN waveguides usually below 0.3 dB/cm (record 0.027); SiNx-loaded LN modulators 1.9–3.1 V·cm, up to 7 dB/cm; LN grating record −3.5 dB; SiNx alone gives no electro-optic modulator"},
+  {ref: "C. Wang et al., “Integrated lithium niobate electro-optic modulators operating at CMOS-compatible voltages”, Nature 562, 101 (2018)", url: "https://doi.org/10.1038/s41586-018-0551-y", gives: "Vπ = 4.4, 2.3, 1.4 V for 5, 10, 20 mm (2.2–2.8 V·cm); values as tabulated in [11]"},
+  {ref: "Y. D. Gupta et al., “Implementation, modelling and verification of high-speed Mach-Zehnder phase modulators in an open access InP foundry platform”, J. Lightwave Technol. (2023)", url: "https://doi.org/10.1109/JLT.2023.3244129", gives: "InP modulator Vπ = 1.4 V at 5 mm (−10 V bias), 4 dB over the 5 mm section, passive-to-modulator butt joints 3 dB per arm; gain-to-modulator joint about 0.2 dB"},
+  {ref: "S. Dogru and N. Dagli, “0.77-V drive voltage electro-optic modulator…”, Opt. Lett. 39, 6074 (2014)", url: "https://doi.org/10.1364/OL.39.006074", gives: "III-V p-i-n modulator (substrate removed): 2.5–4 dB/cm"},
+  {ref: "F. M. Soares et al., “InP-based foundry PICs for optical interconnects”, Appl. Sci. 9, 1588 (2019)", url: "https://doi.org/10.3390/app9081588", gives: "InP passive waveguides 1.5–2 dB/cm; photodiodes above 0.8 A/W internal (read from a search excerpt)"},
+  {ref: "Q. Yu et al., “Heterogeneous photodiodes on silicon nitride waveguides”, Opt. Express 28, 14824 (2020)", url: "https://doi.org/10.1364/OE.387939", gives: "InGaAs/InP photodiode on Si₃N₄: 0.8 A/W external at 1550 nm"},
+  {ref: "X. Guo et al., “High-performance modified uni-traveling carrier photodiode integrated on a thin-film lithium niobate platform”, Photonics Res. 10, 1338 (2022)", url: "https://www.researching.cn/articles/OJ716567b4d045fd38", gives: "III-V photodiode on thin-film LN: 0.6 A/W internal at 1550 nm"},
+  {ref: "LioniX International, 1550 nm silicon nitride multi-project wafer specification", url: "https://www.lionix-international.com/wp-content/uploads/2022/08/1550-nm-MPW.pdf", gives: "straight Si₃N₄ waveguides ≤ 0.5 dB/cm"},
+  {ref: "W.-Q. Wei et al., “Monolithic integration of embedded III-V lasers on SOI”, Light Sci. Appl. 12, 84 (2023)", url: "https://doi.org/10.1038/s41377-023-01128-z", gives: "InAs/GaAs quantum-dot lasers grown in trenches through a 3 µm buried oxide, butt-coupled to 220 nm silicon, near 1.3 µm: about 2.1 µm III-V buffer, 2.6 × 10⁷ /cm² threading dislocations; coupling estimated at about −6.7 dB (−7.35 dB with bends and waveguide loss), 1.25 dB simulated; ridge placed within ±0.25 µm; wet-etched facets left about 5 µm of gap"},
+  {ref: "C. Shang et al., “Electrically pumped quantum-dot lasers grown on 300 mm patterned Si photonic wafers”, Light Sci. Appl. 11, 299 (2022)", url: "https://doi.org/10.1038/s41377-022-00982-7", gives: "quantum-dot lasers grown in pockets for butt coupling, near 1300 nm: dislocation filters take 6 × 10⁸ down to 1.5 × 10⁷ /cm²; thick buffers rule out evanescent coupling; quotes over 200,000 h extrapolated life at 80 °C for lasers on unpatterned silicon"},
+  {ref: "I. Skandalos et al., “Monolithic integration of quantum dot lasers and amplifiers in silicon photonic circuits with high coupling efficiency”, Optica 13, 1699 (2026)", url: "https://doi.org/10.1364/OPTICA.606623", gives: "quantum-dot lasers grown on silicon photonic wafers and butt-coupled through SiN: coupling loss below 1.5 dB"},
+];
+const EPI_CAVEAT = "Dislocations from growing III-V on silicon (10⁷ /cm² in these devices [19, 20]) shorten laser life; quantum dots tolerate them far better than wells [20].";
+// ---- material platforms: typical values near 1550 nm. facet: Gaussian mode radii (µm) and index at the facet. ----
+// p: VπL (V·cm), modulator loss (dB/cm), fixed modulator loss (dB), length (mm), waveguide loss (dB/cm), waveguide length (cm), responsivity (A/W)
+const PLATFORMS = {
+  custom: {name: "Custom: your own values", short: "custom", core: "waveguide", sub: "substrate", box: "buried oxide"},
+  soi: {name: "Silicon (SOI)", short: "Si", core: "Si", sub: "Si substrate", box: "SiO₂ buried oxide", facet: {w2x: 1.6, w2y: 1.6, n: 1.9}, p: {vpil: 2, amod: 20, ifix: 0, len: 3, awg: 2, path: 1, resp: 0.8}, hetero: 0.35, grPk: 2.7,
+    mod: "silicon pn junction, carrier depletion", pd: "Ge on Si, integrated", info: [["material index", "Si 3.49 on SiO₂ 1.44 [11]"], ["mode radius at the facet", "1.6 × 1.6 µm with a spot-size converter (approximation, no cited measurement)"], ["waveguide loss", "below 0.5–1 [8] to 4.5 dB/cm [1]; 2 used"], ["modulator", "carrier depletion: VπL ≈ 2 V·cm, 10–30 dB/cm [10]; bonded III-V: 0.047 V·cm [9]"], ["photodiode", "Ge 0.74–0.8 A/W [9]; bonded III-V 0.95 A/W internal [8]"]]},
+  sin: {name: "Silicon nitride", short: "SiN", core: "Si₃N₄", sub: "Si substrate", box: "SiO₂ buried oxide", facet: {w2x: 2.5, w2y: 0.6, n: 1.7}, p: {vpil: 3, amod: 7, ifix: 0, len: 10, awg: 0.1, path: 1, resp: 0.8}, hetero: 0.95, grPk: 2.7,
+    mod: "thin-film LiNbO₃ with a SiNx loading ridge (SiN itself has no electro-optic effect)", pd: "InGaAs/InP bonded on top", info: [["material index", "SiNx 2.00 on SiO₂ 1.44 [11]"], ["mode radius at the facet", "2.5 × 0.6 µm, a SiN coupling waveguide [3]; facet index 1.7 approximate"], ["waveguide loss", "record 0.00045 [8], process spec ≤ 0.5 dB/cm [18]; 0.1 used"], ["modulator", "SiNx-loaded LN: 1.9–3.1 V·cm, up to 7 dB/cm [11]; the 3 V·cm device used here has 7 dB/cm"], ["photodiode", "bonded InGaAs/InP 0.8 A/W [16]; no native detector at 1550 nm"]]},
+  inp: {name: "Indium phosphide", short: "InP", core: "InGaAsP", sub: "InP substrate", box: "InP lower cladding", facet: {w2x: 2.0, w2y: 0.6, n: 3.2}, p: {vpil: 0.7, amod: 8, ifix: 3, len: 5, awg: 2, path: 1, resp: 0.8}, hetero: 0.35, grPk: 2.7,
+    mod: "InP multi-quantum-well Mach–Zehnder", pd: "InGaAs, integrated", info: [["material index", "facet index 3.2 (approximation)"], ["mode radius at the facet", "2.0 × 0.6 µm, III-V waveguide [3]"], ["waveguide loss", "1.5–2 dB/cm [15]; 2 used"], ["modulator", "0.7 V·cm (1.4 V at 5 mm), about 8 dB/cm in the modulating section and 3 dB of butt joints per arm, all from one foundry device [13]; low-loss research devices reach 2.5–4 dB/cm [14]"], ["photodiode", "InGaAs above 0.8 A/W internal [15]"]]},
+  tfln: {name: "Thin-film lithium niobate", short: "TFLN", core: "LiNbO₃", sub: "Si substrate", box: "SiO₂ buried oxide", facet: {w2x: 1.0, w2y: 0.6, n: 2.0}, p: {vpil: 2.3, amod: 0.3, ifix: 0, len: 10, awg: 0.3, path: 1, resp: 0.6}, hetero: 0.35, grPk: 3.5,
+    mod: "LiNbO₃ Pockels Mach–Zehnder", pd: "III-V bonded on top", info: [["material index", "LiNbO₃ 2.21 / 2.13 (o / e) on SiO₂ 1.44 [11]"], ["mode radius at the facet", "1.0 × 0.6 µm without a converter (approximation)"], ["waveguide loss", "usually below 0.3, record 0.027 dB/cm [11]; 0.3 used"], ["modulator", "Pockels: 2.2–2.8 V·cm [12]; 0.3 dB/cm [11]"], ["photodiode", "bonded III-V 0.6 A/W internal [17]"]]},
+};
+// ---- how the laser gets into the chip ----
+const METHODS = [
+  {id: "edge", name: "Edge: lens or lensed fibre", short: "Edge", note: "Gaussian overlap of the focused spot with the facet mode; good converters reach below 0.5 dB [1]."},
+  {id: "grating", name: "Grating coupler from a fibre", short: "Grating", note: "Peak loss, a Gaussian spectrum (assumed) and a Gaussian fibre mode of radius 5.2 µm [1]. Standard gratings are 30–40 nm wide [1], read here as the 1 dB width."},
+  {id: "hybrid", name: "Hybrid: butt-coupled or flip-chip laser die", short: "Hybrid", note: "Elliptical laser mode [3] across an air gap into the facet mode. Published totals: 2–8 dB [2]; about 5 dB on thin-film LN [4]. The Gaussian model leaves out sidewall tilt and reflections in the gap, and is optimistic about alignment: a full simulation of such a joint loses 6.35 dB for 0.5 µm of height error, several times what this model gives, and the same work measured 3.9 dB from III-V to silicon [3]."},
+  {id: "hetero", name: "Heterogeneous: III-V bonded, adiabatic taper", short: "Heterogeneous", note: "No assembly alignment: the laser is defined by lithography after bonding. Taper loss 0.2–0.5 dB [2]; on SiN add a Si–SiN step of 0.4–0.8 dB [8]. Taper length is not modelled."},
+  {id: "epi", name: "Epitaxial: III-V grown on silicon", short: "Epitaxial", note: "Quantum-dot laser grown in a pocket on the silicon wafer and butt-coupled across a short oxide gap. Lateral placement ±0.25 µm [19]; the 4 dB excess loss is an assumption, set so the default sits near the 6.7 dB estimated for one device [19] (simulated: 1.25 dB [19]; below 1.5 dB reported into SiN [21]). Lasers emit near 1300 nm. Research stage."},
+  {id: "mono", name: "Monolithic: one InP growth", short: "Monolithic", note: "Laser and waveguide grown on the same InP wafer, joined at a butt joint: about 0.2 dB (a gain-to-modulator joint [13]); the 0.1–0.5 range is itself an assumption in [2]."},
+  {id: "pwb", name: "Photonic wire bond", short: "Wire bond", note: "A 3-D printed polymer waveguide between pre-placed chips. 0.73 ± 0.15 dB on test chips [5], 0.4 dB laser to silicon at best [6], several dB when the process is off [5]."},
+  {id: "mtp", name: "Micro-transfer printing", short: "Transfer print", note: "A pre-made III-V coupon printed onto the chip. The 0.66 dB used is a simulation at 800 nm (0.36–0.66, tolerance ±1 µm) [7]; check it for your wavelength."},
+];
+const methodOf = id => METHODS.find(m => m.id === id) || METHODS[0];
+// which method makes sense on which platform: "no" is not computed, "caution" is computed with a warning
+const COMPAT = {
+  soi: {mtp: ["caution", "The transfer-print loss is a simulation for SiN at 800 nm, not a measurement."], mono: ["no", "Silicon is not a laser material, so one InP-style growth is not possible. For III-V grown on silicon choose Epitaxial; or bond, print or attach a laser."], epi: ["caution", "Research stage [19, 20]: no standard foundry process."]},
+  sin: {mtp: ["caution", "The transfer-print loss is a simulation at 800 nm, not a measurement."], epi: ["caution", "Research stage: grown in pockets on the silicon wafer under the nitride [20, 21]."], mono: ["no", "Silicon nitride cannot lase, so there is no monolithic laser. Use InP, or bond, print or attach a laser."], grating: ["caution", "Silicon nitride gratings are weaker than silicon ones; the default numbers are silicon's."], hetero: ["caution", "Usually goes through an intermediate silicon layer [8]."]},
+  inp: {epi: ["no", "This method grows III-V on silicon. On an InP chip that is simply monolithic integration."], hetero: ["no", "An InP chip is already III-V: grow the laser with it (monolithic) instead of bonding one."], grating: ["caution", "Gratings are not the usual way into InP; the default numbers are silicon's."], mtp: ["caution", "Printing III-V onto an InP chip is unusual; the loss shown is for SiN."]},
+  tfln: {epi: ["no", "No demonstration of growing a laser beside a lithium niobate waveguide was found. Bond, print or attach a laser."], mono: ["no", "Lithium niobate cannot be an electrically pumped laser, so there is no monolithic laser. Attach or bond one."], hetero: ["caution", "III-V bonded on lithium niobate is early work; the default loss is silicon's."], pwb: ["caution", "The wire-bond numbers are from silicon and InP chips."], mtp: ["caution", "The transfer-print loss shown is for SiN."]},
+  custom: {},
+};
+function compat(plat, method) { const c = (COMPAT[plat] || {})[method]; return c ? {level: c[0], why: c[1]} : {level: "ok", why: ""}; }
+function applyPlatform(s, id) {      // choosing a platform fills in its typical values; "custom" keeps the typed ones
+  const P = PLATFORMS[id] ? id : "custom"; s.plat.id = P;
+  if (P === "custom") return s;
+  const d = PLATFORMS[P]; Object.assign(s.plat, d.p); Object.assign(s.c, d.facet); s.il.hetero = d.hetero; s.gr.pk = d.grPk; s.m.out = 0;      // its photodiode sits on the chip
+  return s;
+}
+// the modulator, chip loss and photodiode in force: typed directly (custom) or from VπL, loss per length and length
+function effective(s) {
+  const p = s.plat;
+  if (p.id === "custom") return {vpi: s.m.vpi, il: s.m.il, chip: s.m.chip, resp: s.d.resp};
+  const L = p.len / 10;      // mm → cm
+  return {vpi: p.vpil / L, il: p.ifix + p.amod * L, chip: p.awg * p.path, resp: p.resp};
+}
+const gratingDetune = (g, lam) => (2 * (lam - g.lc) / g.bw) ** 2;                 // dB: Gaussian spectrum, −1 dB at ±bw/2
+const gratingOffset = (g, dx, dy) => 10 / Math.LN10 * (dx * dx + dy * dy) / (g.wf * g.wf);      // dB: equal Gaussians, exp(−d²/w²)
+// the elliptical laser mode butt-coupled across an air gap: the same overlap, with the gap as defocus
+const hybridC = s => ({w1x: s.hy.w1x, w1y: s.hy.w1y, w2x: s.c.w2x, w2y: s.c.w2y, dx: s.hy.dx, dy: s.hy.dy, tx: 0, ty: 0, z: s.hy.gap, ar: s.c.ar, n: s.c.n});
+// the grown laser butt-coupled across a gap filled with index ng: a Gaussian beam in that medium spreads as in air over gap/ng
+const epiC = s => ({w1x: s.ep.w1x, w1y: s.ep.w1y, w2x: s.c.w2x, w2y: s.c.w2y, dx: s.ep.dx, dy: s.ep.dy, tx: 0, ty: 0, z: s.ep.gap / s.ep.ng, ar: true, n: s.c.n});
+// laser to waveguide for the chosen method: eta (power fraction) and what it is made of, [name, fraction]
+function couplingOf(s) {
+  const m = s.integ.method, lam = s.laser.lam, no = compat(s.plat.id, m);
+  if (no.level === "no") return {eta: 0, blocked: no.why, items: []};
+  if (m === "grating") {
+    const g = s.gr, det = gratingDetune(g, lam), off = gratingOffset(g, g.dx, g.dy);
+    return {eta: lin(-(g.pk + det + off)), items: [["peak", lin(-g.pk)], ["detuning", lin(-det)], ["fibre offset", lin(-off)]]};
+  }
+  if (m === "hybrid") {
+    const c = coupling(hybridC(s), lam), T = 1 - s.hy.R / 100;
+    return {...c, eta: c.eta * T, items: [["overlap x", c.x], ["overlap y", c.y], ["chip facet", c.facet], ["laser facet", T]]};
+  }
+  if (m === "epi") {
+    const c = coupling(epiC(s), lam), X = lin(-s.ep.xs);
+    return {...c, eta: c.eta * X, items: [["overlap x", c.x], ["overlap y", c.y], ["facets, tilt and roughness", X]]};
+  }
+  if (m === "hetero" || m === "mono" || m === "pwb" || m === "mtp") { const v = s.il[m]; return {eta: lin(-v), items: [[m === "mono" ? "butt joint" : m === "pwb" ? "wire bond" : "taper transition", lin(-v)]]}; }
+  const c = coupling(s.c, lam);
+  return {...c, items: [["overlap x", c.x], ["overlap y", c.y], ["facet", c.facet]]};
+}
+// Bessel J_n, power series (the arguments here are a few radians at most)
+// J_n(x): power series for small arguments; for large ones (where the series cancels itself to nonsense) the integral
+// J_n = (1/2π)∫cos(nτ − x sin τ)dτ over a full period, which the trapezium rule gets to rounding error.
+function besselJ(n, x) {
+  if (Math.abs(x) > 12) { const M = 2 * Math.ceil(Math.abs(x) + n + 30); let s = 0; for (let k = 0; k < M; k++) { const t = 2 * Math.PI * k / M; s += Math.cos(n * t - x * Math.sin(t)); } return s / M; }
+  let term = 1; for (let i = 1; i <= n; i++) term *= x / 2 / i;
+  let sum = term; for (let k = 1; k < 60; k++) { term *= -(x * x / 4) / (k * (k + n)); sum += term; if (Math.abs(term) < 1e-18 * Math.abs(sum)) break; }
+  return sum;
+}
+// most photocurrent a diode without gain can give: one electron per photon, λq/hc in A/W (λ in nm)
+const respLimit = lam => lam * 1e-9 * 1.602176634e-19 / (6.62607015e-34 * 299792458);
+// the 1 dB compression point of one tone: 2 J1(x)/x = 10^(−1/20)
+function x1dB() { let lo = 1e-6, hi = 2; const t = Math.pow(10, -1 / 20); for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (2 * besselJ(1, m) / m > t) lo = m; else hi = m; } return lo; }
+function link(s) {
+  const L = s.laser, M = s.m, D = s.d, c = couplingOf(s), E = effective(s);
+  const P0 = L.P / 1000, inWg = P0 * c.eta, atMod = inWg * lin(-E.chip), Pmax = atMod * lin(-E.il) * lin(-M.out);      // W; Pmax = at the diode with the modulator fully open
+  const phi = M.bias * Math.PI / 180, avg = Pmax * (1 + Math.cos(phi)) / 2, Idc = E.resp * avg;
+  const slope = E.resp * Pmax / 2 * Math.abs(Math.sin(phi)) * Math.PI / E.vpi;      // A of photocurrent per volt on the electrode
+  const g = slope * slope * M.rs * D.rl;
+  const noise = {thermal: (1 + g) * KB * T0, shot: 2 * QE * Idc * D.rl, rin: lin(L.rin) * Idc * Idc * D.rl};
+  const N = noise.thermal + noise.shot + noise.rin;
+  const nf = g > 0 ? 10 * Math.log10(N / (g * KB * T0)) : Infinity;
+  const iip3 = 4 * E.vpi * E.vpi / (Math.PI ** 2 * M.rs), oip3 = g * iip3;
+  const sfdr = g > 0 ? 2 / 3 * (dbm(oip3) - dbm(N)) : -Infinity;
+  const p1 = (x1dB() * E.vpi / Math.PI) ** 2 / (2 * M.rs);
+  const pin = fromDbm(D.pin), x = Math.PI * Math.sqrt(2 * M.rs * pin) / E.vpi, comp = x > 1e-9 ? 2 * besselJ(1, x) / x : 1;
+  const pout = g * pin * comp * comp, snr = pout / (N * D.bw);
+  return {c, ...E, blocked: c.blocked || "", P0, inWg, atMod, Pmax, avg, Idc, g, noise, N, nf, iip3, oip3, sfdr, p1, pin, pout, snr, x};
+}
+// the same link with each integration method in turn (each with its own settings)
+const compare = s => METHODS.map(m => ({m, compat: compat(s.plat.id, m.id), r: link({...s, integ: {...s.integ, method: m.id}})}));
+// the drawn drive: a wave on screen of length lam travelling at the speed u of the light (velocity matched), from x0
+const RF_VIEW = {x0: 205, x1: 388, xc: 428, lam: 104, u: 56};
+const rfWave = (x, t) => Math.sin(2 * Math.PI * (RF_VIEW.u * t - (x - RF_VIEW.x0)) / RF_VIEW.lam);       // v/v_peak
+const mzPower = (biasDeg, x) => (1 + Math.cos(biasDeg * Math.PI / 180 + x)) / 2;       // P/Pmax at drive phase x = πv/Vπ
+const shownSwing = x => Math.max(1, Math.min(x, Math.PI));       // small drives are drawn exaggerated, as ±1 rad
+const mzMean = (biasDeg, x) => { let s = 0; for (let i = 0; i < 48; i++) s += mzPower(biasDeg, x * Math.sin(2 * Math.PI * i / 48)); return s / 48; };
+// output power (W) of each fundamental and of each third-order product when two tones of input power pin (W) each drive the link
+function twoTone(r, s, pin) {
+  const x = Math.PI * Math.sqrt(2 * s.m.rs * pin) / r.vpi, k = x > 0 ? r.g * pin : 0, j1 = besselJ(1, x);
+  return {fund: k * (2 * j1 * besselJ(0, x) / x) ** 2, im3: k * (2 * j1 * besselJ(2, x) / x) ** 2};
+}
+const PRESETS_WG = {      // typical mode radii at the facet (µm): Gaussian approximations, not a mode solver
+  ssc: {name: "Silicon with spot-size converter", w2x: 1.6, w2y: 1.6, n: 1.9},
+  sin: {name: "Silicon nitride, tapered edge", w2x: 1.7, w2y: 1.2, n: 1.7},
+  inp: {name: "InP ridge waveguide", w2x: 1.4, w2y: 0.6, n: 3.2},
+  tfln: {name: "Thin-film lithium niobate, bare taper", w2x: 1.0, w2y: 0.6, n: 2.0},
+  smf: {name: "Single-mode fibre, 1550 nm", w2x: 5.2, w2y: 5.2, n: 1.468},
+};
+const defaultState = () => ({laser: {lam: 1550, P: 20, rin: -155}, c: {w1x: 1.6, w1y: 1.6, w2x: 1.6, w2y: 1.6, dx: 0, dy: 0, tx: 0, ty: 0, z: 0, ar: true, n: 1.9},
+  m: {chip: 2, il: 5, out: 2, vpi: 4, bias: 90, rs: 50}, d: {resp: 0.9, rl: 50, pin: 0, bw: 1e6},
+  integ: {method: "edge"}, plat: {id: "custom", vpil: 2, amod: 20, ifix: 0, len: 3, awg: 2, path: 1, resp: 0.8},
+  gr: {pk: 2.7, bw: 35, lc: 1550, dx: 0, dy: 0, wf: 5.2}, hy: {w1x: 2.0, w1y: 0.6, gap: 1.2, dx: 0.5, dy: 0.2, R: 0}, ep: {w1x: 2.0, w1y: 0.6, gap: 1, ng: 1.44, dx: 0.25, dy: 0.1, xs: 4}, il: {hetero: 0.35, mono: 0.2, pwb: 0.73, mtp: 0.66}, ui: {view: "3d", labels: true}});
+const TEMPLATES = {
+  silicon: {name: "Silicon photonic link", make() { const s = defaultState(); s.c.dx = 0.3; return s; }},
+  align: {name: "Laser-to-waveguide alignment", make() { const s = defaultState(); Object.assign(s.c, {w1x: 1.6, w1y: 1.6, w2x: 1.4, w2y: 0.6, dx: 0.3, dy: 0.2, ar: false, n: 3.2}); return s; }},
+  lownoise: {name: "Low-Vπ, high-power link", make() { const s = defaultState(); s.laser.P = 100; s.laser.rin = -165; Object.assign(s.c, {w2x: 1.0, w2y: 0.6, w1x: 1.25, w1y: 1.25, n: 2}); Object.assign(s.m, {vpi: 1.5, il: 3, chip: 1, out: 1.5}); return s; }},
+  hetero: {name: "Hybrid vs heterogeneous integration", make() { const s = applyPlatform(defaultState(), "soi"); s.integ.method = "hybrid"; s.laser.P = 50; return s; }},
+};
+function fillDefaults(s) {
+  const d = defaultState(); for (const k in d) s[k] = Object.assign({}, d[k], s && s[k]);
+  if (!PLATFORMS[s.plat.id]) s.plat.id = "custom";
+  if (!METHODS.some(m => m.id === s.integ.method)) s.integ.method = "edge";
+  if (!(s.ep.ng > 0)) s.ep.ng = d.ep.ng;
+  if (!(s.gr.bw > 0)) s.gr.bw = d.gr.bw;
+  return s;
+}
+// ---- self-tests ----
+const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1e-30, Math.abs(a), Math.abs(b));
+// brute-force overlap on a grid, and brute-force Fourier components of the modulator's transfer curve
+function overlapNumeric(q1, q2, k, d, th, half = 60, N = 6000) {
+  const u = (x, q, dd, t) => { const iq = OPT.cdiv([1, 0], q), ph = -k * (x - dd) * (x - dd) / 2, mag = Math.exp(-ph * iq[1]), arg = ph * iq[0] - k * t * x; return [mag * Math.cos(arg), mag * Math.sin(arg)]; };
+  let re = 0, im = 0, n1 = 0, n2 = 0;
+  for (let i = 0; i <= N; i++) { const x = -half + 2 * half * i / N, a = u(x, q1, d, th), b = u(x, q2, 0, 0); re += a[0] * b[0] + a[1] * b[1]; im += a[1] * b[0] - a[0] * b[1]; n1 += a[0] ** 2 + a[1] ** 2; n2 += b[0] ** 2 + b[1] ** 2; }
+  return (re * re + im * im) / (n1 * n2);
+}
+function tonesNumeric(s, r, v, freqs, N = 4096) {      // amplitude of the photocurrent at each frequency, for tones v·sin at 31 and 37
+  const phi = s.m.bias * Math.PI / 180;
+  return freqs.map(f => { let c = 0, q = 0; for (let i = 0; i < N; i++) { const t = i / N, u = v * (Math.sin(2 * Math.PI * 31 * t) + Math.sin(2 * Math.PI * 37 * t)), cur = r.resp * r.Pmax * (1 + Math.cos(phi + Math.PI * u / r.vpi)) / 2;
+    c += cur * Math.cos(2 * Math.PI * f * t); q += cur * Math.sin(2 * Math.PI * f * t); } return 2 * Math.hypot(c, q) / N; });
+}
+// results of the page before platforms and integration methods existed: [eta, gain, NF, SFDR, P1dB, I_dc, noise]
+const FROZEN = {
+  default: [1, 0.0019797246484894258, 37.289254164976604, 105.210023514565, 0.014644759382772949, 0.0011330328706147506, 4.246307955451653e-20],
+  silicon: [0.9654545521978378, 0.001845306279042583, 37.38446534357913, 105.14654939549666, 0.014644759382772949, 0.0010938917427247947, 4.04572421108834e-20],
+  align: [0.44215643842561625, 0.0003870407539035842, 40.13890226975797, 103.31025811137741, 0.014644759382772949, 0.0005009777786901702, 1.6000302907501942e-20],
+  lownoise: [0.7612039709473817, 1.0220787379951486, 18.795900048251845, 111.85934316208443, 0.002059419288202446, 0.009654139255179706, 3.101384694448928e-19],
+};
+const frozenOf = s => { const r = link(s); return [r.c.eta, r.g, r.nf, r.sfdr, r.p1, r.Idc, r.N]; };
+const SELFTESTS = [
+  {name: "equal spot and mode: offset d costs exp(−d²/w²)", run: () => { const c = {...defaultState().c, dx: 0.9}; const e = coupling(c, 1550).eta, x = Math.exp(-0.81 / 2.56); return {ok: near(e, x, 1e-12), detail: `${e.toFixed(8)} vs ${x.toFixed(8)}`}; }},
+  {name: "unequal radii: η = (2 w1 w2/(w1² + w2²))² for a round spot", run: () => { const c = {...defaultState().c, w1x: 2.5, w1y: 2.5}; const e = coupling(c, 1550).eta, x = (2 * 2.5 * 1.6 / (2.5 ** 2 + 1.6 ** 2)) ** 2; return {ok: near(e, x, 1e-12), detail: e.toFixed(8)}; }},
+  {name: "closed form = numerical overlap integral (offset, tilt, defocus, unequal radii)", run: () => { const L = 1.55, k = 2 * Math.PI / L, q1 = [12, Math.PI * 4 / L], q2 = [0, Math.PI * 1.44 / L]; const a = overlap1D(q1, q2, k, 0.8, 0.07), b = overlapNumeric(q1, q2, k, 0.8, 0.07); return {ok: near(a, b, 1e-7), detail: `${a.toFixed(9)} vs ${b.toFixed(9)}`}; }},
+  {name: "uncoated silicon facet (n = 3.48) passes 69.36 %", run: () => ({ok: Math.abs(fresnelT(3.48) - 0.693559) < 2e-5, detail: fresnelT(3.48).toFixed(5)})},
+  {name: "quadrature gain = (π I_dc / Vπ)² R_in R_L", run: () => { const s = defaultState(), r = link(s), x = (Math.PI * r.Idc / s.m.vpi) ** 2 * 2500; return {ok: near(r.g, x, 1e-12), detail: (10 * Math.log10(r.g)).toFixed(3) + " dB"}; }},
+  {name: "gain = Fourier component of the cosine transfer curve", run: () => { const s = defaultState(); s.m.bias = 70; const r = link(s), v = 1e-4, [i1] = tonesNumeric(s, r, v, [31]), g = (i1 * i1 * s.d.rl / 2) / (v * v / (2 * s.m.rs)); return {ok: near(g, r.g, 1e-6), detail: `${g.toExponential(6)} vs ${r.g.toExponential(6)}`}; }},
+  {name: "third-order intercept from two simulated tones = 4 Vπ²/(π² R_in)", run: () => { const s = defaultState(); s.m.bias = 60; const r = link(s), v = 0.05, [f, m] = tonesNumeric(s, r, v, [31, 25]), ip = v * v / (2 * s.m.rs) * (f / m); return {ok: near(ip, r.iip3, 1e-3), detail: `${dbm(ip).toFixed(3)} vs ${dbm(r.iip3).toFixed(3)} dBm`}; }},
+  {name: "two-tone amplitudes follow J1·J0 and J1·J2", run: () => { const s = defaultState(), r = link(s), v = 0.8, x = Math.PI * v / s.m.vpi, [f, m] = tonesNumeric(s, r, v, [31, 25]), k = s.d.resp * r.Pmax; return {ok: near(f, k * besselJ(1, x) * besselJ(0, x), 1e-9) && near(m, k * besselJ(1, x) * besselJ(2, x), 1e-9), detail: `x = ${x.toFixed(3)}`}; }},
+  {name: "kT0 = −173.98 dBm/Hz; shot noise of 1 mA into 50 Ω = −167.95 dBm/Hz", run: () => { const a = dbm(KB * T0), b = dbm(2 * QE * 1e-3 * 50); return {ok: Math.abs(a + 173.975) < 0.003 && Math.abs(b + 167.953) < 0.003, detail: `${a.toFixed(3)}, ${b.toFixed(3)}`}; }},
+  {name: "Bessel series and the 1 dB compression point", run: () => { const x = x1dB(); return {ok: Math.abs(besselJ(1, 1) - 0.4400505857) < 1e-9 && Math.abs(besselJ(0, 2) - 0.2238907791) < 1e-9 && Math.abs(2 * besselJ(1, x) / x - Math.pow(10, -0.05)) < 1e-9, detail: "x₁dB = " + x.toFixed(4)}; }},
+  {name: "no first-order response at full transmission (bias 0°)", run: () => { const s = defaultState(); s.m.bias = 0; const r = link(s); return {ok: r.g < 1e-20 && !(r.sfdr > 0), detail: "g = " + r.g.toExponential(1)}; }},
+  {name: "1 dB offset tolerance for equal radii = w·√(0.1 ln 10)", run: () => { const t = tolerance1dB(defaultState().c, 1550, "dx"), x = 1.6 * Math.sqrt(0.1 * Math.LN10); return {ok: near(t, x, 1e-8), detail: t.toFixed(5) + " µm"}; }},
+  {name: "default project and the older examples give the same numbers as before integration methods", run: () => { const bad = Object.keys(FROZEN).filter(k => { const v = frozenOf(k === "default" ? defaultState() : TEMPLATES[k].make()); return !v.every((x, i) => near(x, FROZEN[k][i], 1e-12)); }); return {ok: !bad.length, detail: bad.length ? "changed: " + bad.join(", ") : "4 projects, 7 numbers each"}; }},
+  {name: "a project saved without platform or method opens as custom, edge coupling", run: () => { const d = defaultState(), old = {laser: d.laser, c: d.c, m: d.m, d: d.d}, s = fillDefaults(JSON.parse(JSON.stringify(old))), v = frozenOf(s); return {ok: s.plat.id === "custom" && s.integ.method === "edge" && v.every((x, i) => near(x, FROZEN.default[i], 1e-12)), detail: `${s.plat.id}, ${s.integ.method}`}; }},
+  {name: "grating coupler: −1 dB at half the 1 dB bandwidth", run: () => { const s = defaultState(); s.integ.method = "grating"; const at = l => { s.laser.lam = l; return 10 * Math.log10(couplingOf(s).eta); }; const p = at(1550), a = at(1550 + 17.5), b = at(1550 - 17.5); return {ok: near(p, -2.7) && near(a - p, -1) && near(b - p, -1), detail: `${p.toFixed(3)}, ${a.toFixed(3)}, ${b.toFixed(3)} dB`}; }},
+  {name: "grating fibre offset: equals the overlap integral of two 5.2 µm modes; 1 dB at 2.49 µm", run: () => { const g = defaultState().gr, L = 1.55, q = [0, Math.PI * 5.2 * 5.2 / L], n = overlapNumeric(q, q, 2 * Math.PI / L, 3, 0), a = lin(-gratingOffset(g, 3, 0)), t = 5.2 * Math.sqrt(0.1 * Math.LN10); return {ok: near(a, n, 1e-7) && near(gratingOffset(g, t, 0), 1), detail: `${a.toFixed(6)} vs ${n.toFixed(6)}, ${t.toFixed(3)} µm`}; }},
+  {name: "Vπ = VπL / L: lithium niobate 4.4, 2.3, 1.4 V at 5, 10, 20 mm (Wang 2018); InP 1.4 V at 5 mm", run: () => { const v = [[2.2, 5, 4.4], [2.3, 10, 2.3], [2.8, 20, 1.4], [0.7, 5, 1.4]].map(([vpil, len, want]) => { const s = applyPlatform(defaultState(), "tfln"); Object.assign(s.plat, {vpil, len}); return [effective(s).vpi, want]; }); return {ok: v.every(([a, b]) => near(a, b)), detail: v.map(p => p[0].toFixed(2)).join(", ") + " V"}; }},
+  {name: "platform losses: modulator = fixed + α·L, waveguide = α·length", run: () => { const s = applyPlatform(defaultState(), "soi"); s.plat.ifix = 1; const e = effective(s), r = link(s), x = 20 * Math.log10(1) + e.chip + e.il + s.m.out; return {ok: near(e.il, 1 + 20 * 0.3) && near(e.chip, 2) && near(r.Pmax, r.inWg * lin(-x), 1e-12), detail: `modulator ${e.il} dB, waveguide ${e.chip} dB`}; }},
+  {name: "hybrid butt coupling = numerical overlap across the gap × both facets", run: () => { const s = applyPlatform(defaultState(), "soi"); s.integ.method = "hybrid"; s.c.ar = false; s.hy.R = 10; const L = 1.55, k = 2 * Math.PI / L, zr = w => Math.PI * w * w / L; const n = overlapNumeric([1.2, zr(2)], [0, zr(1.6)], k, 0.5, 0) * overlapNumeric([1.2, zr(0.6)], [0, zr(1.6)], k, 0.2, 0) * fresnelT(1.9) * 0.9, a = couplingOf(s).eta; return {ok: near(a, n, 1e-7), detail: `${(10 * Math.log10(a)).toFixed(3)} dB`}; }},
+  {name: "fixed transition loss: 0.73 dB passes 84.5 %", run: () => { const s = defaultState(); s.integ.method = "pwb"; const e = couplingOf(s).eta; return {ok: Math.abs(e - 0.84528) < 1e-5, detail: e.toFixed(5)}; }},
+  {name: "drawn wave is velocity matched: a point moving with the light keeps its drive voltage", run: () => { const v = [0, .3, 1.7].map(t => rfWave(240 + RF_VIEW.u * t, 0.4 + t)); return {ok: v.every(a => near(a, v[0], 1e-9)), detail: v.map(a => a.toFixed(6)).join(", ")}; }},
+  {name: "modulated output: fundamental J1(x) at quadrature; none at bias 0° or 180°, only twice the frequency, J2(x)", run: () => { const x = 1, N = 512, h = (bias, n) => { let c = 0, q = 0; for (let i = 0; i < N; i++) { const th = 2 * Math.PI * i / N, p = mzPower(bias, x * Math.sin(th)); c += p * Math.cos(n * th); q += p * Math.sin(n * th); } return 2 * Math.hypot(c, q) / N; }; const a = h(90, 1), b = h(90, 2), c = h(0, 1), d = h(0, 2), e = h(180, 1); return {ok: near(a, besselJ(1, x), 1e-9) && b < 1e-12 && c < 1e-12 && e < 1e-12 && near(d, besselJ(2, x), 1e-9), detail: `${a.toFixed(4)}, ${d.toFixed(4)}`}; }},
+  {name: "drawn output at zero drive = the average power of the link budget", run: () => { const s = defaultState(); s.m.bias = 70; const r = link(s); return {ok: near(r.Pmax * mzPower(70, 0), r.avg, 1e-12), detail: r.avg.toExponential(4) + " W"}; }},
+  {name: "epitaxial butt coupling = numerical overlap across an oxide gap (n = 1.44) × excess loss", run: () => { const s = applyPlatform(defaultState(), "soi"); s.integ.method = "epi"; const L = 1.55, n = 1.44, k = 2 * Math.PI * n / L, zr = w => Math.PI * w * w * n / L; const x = overlapNumeric([1, zr(2)], [0, zr(1.6)], k, 0.25, 0) * overlapNumeric([1, zr(0.6)], [0, zr(1.6)], k, 0.1, 0) * lin(-4), a = couplingOf(s).eta; return {ok: near(a, x, 1e-7), detail: `${(10 * Math.log10(a)).toFixed(3)} dB`}; }},
+  {name: "epitaxial default is near the 6.7 dB estimated by Wei 2023; not computed on InP or lithium niobate", run: () => { const at = p => { const s = applyPlatform(defaultState(), p); s.integ.method = "epi"; return link(s); }, d = -10 * Math.log10(at("soi").c.eta); return {ok: d > 5.7 && d < 7.7 && !!at("inp").blocked && !!at("tfln").blocked && at("sin").g > 0, detail: d.toFixed(2) + " dB"}; }},
+  {name: "Bessel functions stay right at large drive: J1(40), J1(60)", run: () => { const a = besselJ(1, 40), b = besselJ(1, 60), c = Math.abs(besselJ(1, 12.000001) - besselJ(1, 11.999999)); return {ok: Math.abs(a - 0.12603831803758) < 1e-10 && Math.abs(b - 0.04659838375800) < 1e-10 && c < 1e-5, detail: `${a.toFixed(8)}, ${b.toFixed(8)}`}; }},
+  {name: "RF output never exceeds what the largest J1 allows, up to 40 dBm", run: () => { let worst = 0; for (let pin = 0; pin <= 40; pin++) { const s = applyPlatform(defaultState(), "inp"); s.integ.method = "mono"; s.d.pin = pin; const r = link(s); worst = Math.max(worst, r.pout / ((0.5819 * r.resp * r.Pmax) ** 2 * s.d.rl / 2)); } return {ok: worst <= 1.001, detail: worst.toFixed(4)}; }},
+  {name: "quantum limit of a photodiode: 1.250 A/W at 1550 nm, 0.511 at 633 nm", run: () => { const a = respLimit(1550), b = respLimit(633); return {ok: Math.abs(a - 1.2502) < 3e-4 && Math.abs(b - 0.5106) < 3e-4, detail: `${a.toFixed(4)}, ${b.toFixed(4)}`}; }},
+  {name: "monolithic lasers only on InP: elsewhere nothing is computed", run: () => { const out = ["soi", "sin", "tfln", "inp", "custom"].map(p => { const s = applyPlatform(defaultState(), p); s.integ.method = "mono"; const r = link(s); return [p, r.g > 0 && !r.blocked]; }); return {ok: out.every(([p, on]) => on === (p === "inp" || p === "custom")), detail: out.filter(o => o[1]).map(o => o[0]).join(", ")}; }},
+];
+// ---------- end of physics ----------
+// ---------- small helpers (page) ----------
+const $ = s => document.querySelector(s), esc = OBX.esc;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const sig = (v, n = 4) => !isFinite(v) ? "–" : v === 0 ? "0" : Math.abs(v) >= 1e5 || Math.abs(v) < 1e-3 ? v.toExponential(n - 2) : String(+v.toPrecision(n));
+const SI = (v, unit, n = 3) => {       // 0.000123, "J" → "123 µJ"
+  if (!isFinite(v)) return "–"; if (v === 0) return "0 " + unit;
+  const P = ["a", "f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P"], e = Math.max(0, Math.min(11, Math.floor(Math.log10(Math.abs(v)) / 3) + 6));
+  return +(v / Math.pow(1000, e - 6)).toPrecision(n) + " " + P[e] + unit;
+};
+// A line plot as an SVG string. o: {x: [min, max], y: [min, max], series: [{pts: [[x, y]], color, dash}], xlabel, ylabel, marks: [{x, label}]}
+function linePlot(o) {
+  const W = 480, H = 270, L = 52, R = 12, T = 12, B = 40, [x0, x1] = o.x, [y0, y1] = o.y;
+  const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => H - B - (v - y0) / (y1 - y0) * (H - T - B);
+  const step = span => { const r = span / 5, m = Math.pow(10, Math.floor(Math.log10(r))); return m * (r / m < 1.5 ? 1 : r / m < 3.5 ? 2 : r / m < 7.5 ? 5 : 10); };
+  const ticks = (a, b) => { const s = step(b - a), out = []; for (let v = Math.ceil(a / s - 1e-9) * s; v <= b + s * 1e-9; v += s) out.push(Math.abs(v) < s * 1e-6 ? 0 : v); return out; };
+  const t = v => String(+v.toPrecision(6));
+  let g = "";
+  for (const v of ticks(y0, y1)) g += `<path class="gridl" d="M${L} ${Y(v).toFixed(1)}H${W - R}"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${t(v)}</text>`;
+  for (const v of ticks(x0, x1)) g += `<path class="axis" d="M${X(v).toFixed(1)} ${H - B}v4"/><text x="${X(v).toFixed(1)}" y="${H - B + 17}" text-anchor="middle">${t(v)}</text>`;
+  g += `<path class="axis" d="M${L} ${T}V${H - B}H${W - R}"/><text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle">${o.xlabel}</text><text transform="translate(13 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${o.ylabel}</text>`;
+  const id = "c" + Math.random().toString(36).slice(2, 8);
+  g += `<clipPath id="${id}"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath><g clip-path="url(#${id})">`;
+  for (const m of o.marks || []) if (m.x >= x0 && m.x <= x1) g += `<path class="axis" stroke-dasharray="3 3" d="M${X(m.x).toFixed(1)} ${T}V${H - B}"/><text x="${(X(m.x) + 4).toFixed(1)}" y="${T + 12}">${m.label || ""}</text>`;
+  for (const s of o.series) {
+    let d = "", pen = false;
+    for (const [x, y] of s.pts) { if (!isFinite(y)) { pen = false; continue; } d += (pen ? "L" : "M") + X(x).toFixed(1) + " " + Y(Math.max(y0 - (y1 - y0), Math.min(y1 + (y1 - y0), y))).toFixed(1); pen = true; }
+    g += `<path class="l" d="${d}" stroke="${s.color}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}/>`;
+  }
+  return `<svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.ylabel + " against " + o.xlabel)}">${g}</g></svg>`;
+}
+const stat = (k, v, s = "") => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+// fields are <input data-f="group.key">; text that isn't a number in range is marked and ignored
+function bindFields(state, onChange) {
+  const at = path => { const p = path.split("."), k = p.pop(); return [p.reduce((o, q) => o[q], state), k]; };
+  const fill = () => document.querySelectorAll("[data-f]").forEach(el => { const [o, k] = at(el.dataset.f); if (el.type === "checkbox") el.checked = !!o[k]; else el.value = o[k]; el.classList.remove("bad"); });
+  const read = e => {
+    const el = e.target; if (!el.dataset || !el.dataset.f) return;
+    const [o, k] = at(el.dataset.f);
+    if (el.type === "checkbox") o[k] = el.checked;
+    else if (el.tagName === "SELECT") o[k] = el.value;
+    else {
+      const v = Number(el.value.trim()), lo = el.dataset.min != null ? +el.dataset.min : -Infinity, hi = el.dataset.max != null ? +el.dataset.max : Infinity;
+      if (el.value.trim() === "" || !isFinite(v) || v < lo || v > hi) { el.classList.add("bad"); el.title = `A number${isFinite(lo) ? " from " + lo : ""}${isFinite(hi) ? " to " + hi : ""}`; return; }
+      el.classList.remove("bad"); el.title = ""; o[k] = v;
+    }
+    onChange(el);
+  };
+  document.addEventListener("input", read); document.addEventListener("change", e => { if (e.target.tagName === "SELECT" || e.target.type === "checkbox") read(e); });
+  fill(); return fill;
+}
+function drawChecks() {
+  const res = SELFTESTS.map(t => { let r; try { r = t.run(); } catch (e) { r = {ok: false, detail: e.message}; } return {name: t.name, ...r}; });
+  $("#checksum").textContent = `Checks: ${res.filter(r => r.ok).length} of ${res.length} pass`;
+  $("#checks").innerHTML = res.map(r => `<li><b class="${r.ok ? "ok" : "no"}">${r.ok ? "pass" : "FAIL"}</b> ${esc(r.name)} <code>${esc(r.detail || "")}</code></li>`).join("");
+}
+(() => { try { const t = JSON.parse(localStorage.getItem("opticsbox-theme") || "null"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {} })();
+$("#themebtn").onclick = () => {
+  const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem("opticsbox-theme", JSON.stringify(root.dataset.theme)); } catch (e) {}
+};
+// ---------- 3D view: the chosen material and integration method, drawn in perspective on a plain 2-D canvas ----------
+// World: x along the light, y across the chip (positive towards the viewer), z up from the chip's surface. Not to scale.
+// Two canvases: the still scene (repainted on changes and while turning) and the moving layer (drive wave, modulated light, labels).
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const V3_HOME = () => innerWidth < 600 ? {yaw: -0.72, pitch: 0.78, zoom: 1} : {yaw: -0.4, pitch: 0.7, zoom: 1};
+const V3 = Object.assign({w: 0, h: 0, dpr: 1, s: null, r: null, scene: null, seen: true, raf: 0, queued: false, hold: null, tip: null}, V3_HOME());
+const LOOK = {      // dark-stage colours per material: substrate sides, buried layer sides, surface, waveguide top and side, photodiode
+  custom: {sub: ["#171b23", "#212733"], box: ["#1b2b49", "#27406a"], top: "#0f182a", wg: "#8ea3cf", wgs: "#3f5078", pd: "#7f8a5a", key: "waveguide"},
+  soi: {sub: ["#1a1d24", "#272c37"], box: ["#1b2d4f", "#294672"], top: "#0e192e", wg: "#8fa9e8", wgs: "#3b5288", pd: "#8d9150", key: "silicon"},
+  sin: {sub: ["#1a1d24", "#272c37"], box: ["#1b2d4f", "#294672"], top: "#0d1c27", wg: "#52cdb6", wgs: "#1f6a60", pd: "#c97b3d", key: "silicon nitride"},
+  inp: {sub: ["#2a1d17", "#3b2a20"], box: ["#422c1e", "#5a3d28"], top: "#241a15", wg: "#e3a76c", wgs: "#855229", pd: "#b0673a", key: "InGaAsP"},
+  tfln: {sub: ["#1a1d24", "#272c37"], box: ["#1b2d4f", "#294672"], top: "#171430", wg: "#b49cf5", wgs: "#594799", pd: "#c97b3d", key: "lithium niobate"},
+};
+const III = ["#d98a4a", "#7a4520", "#9c5b2c", "#ffd2a8"], GOLD = ["#b8963c", "#5f4c16", "#80681d", "#e8cf80"], DULL = ["#5b6270", "#2c313c", "#3a4150", "#8a93a5"];
+const ZH = 5, CHIP = 612, PDX = 540;                   // height of the waveguide ridge, chip length, start of the photodiode
+const sCurve = (x0, y0, x1, y1, n = 14, z = ZH) => Array.from({length: n + 1}, (_, i) => { const u = i / n; return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * (1 - Math.cos(Math.PI * u)) / 2, z]; });
+const bezier = (a, b, c, d, n = 28) => Array.from({length: n + 1}, (_, i) => { const u = i / n, v = 1 - u; return a.map((_, k) => v * v * v * a[k] + 3 * v * v * u * b[k] + 3 * v * u * u * c[k] + u * u * u * d[k]); });
+const corners = (x0, y0, x1, y1, z0, z1) => [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+const lengths = pts => { const out = [0]; for (let i = 1; i < pts.length; i++) out.push(out[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2])); return out; };
+const along = (pts, L, s) => { let i = 1; while (i < pts.length - 1 && L[i] < s) i++; const u = clamp((s - L[i - 1]) / (L[i] - L[i - 1] || 1), 0, 1); return pts[i - 1].map((v, k) => v + (pts[i][k] - v) * u); };
+const tone = (P, P0) => P > 0 && P0 > 0 ? clamp(1 + 10 * Math.log10(P / P0) / 40, 0, 1) : 0;       // 40 dB from full to dark
+const ON_CHIP = ["hetero", "epi", "mono", "mtp"];
+// everything the picture holds: light paths with their power (from the link budget), the solid shapes (for framing and labels)
+function sceneOf(s, r) {
+  const m = s.integ.method, S = {m, paths: [], beams: [], on: !r.blocked};
+  const wgStart = m === "grating" ? 62 : m === "hetero" || m === "mtp" ? 156 : m === "mono" ? 105 : m === "epi" ? 100 : 0;
+  const add = (pts, P, chip = true) => S.paths.push({pts, P, chip});
+  const off = m === "hybrid" ? s.hy : m === "epi" ? s.ep : s.c;
+  const offY = clamp(off.dx * 9, -22, 22), offZ = clamp(off.dy * 9, -10, 18);
+  S.offY = offY; S.offZ = offZ; S.gap = m === "pwb" ? 72 : 7 + Math.min(34, s.hy.gap * 4);
+  let joint = [0, 0, ZH], laser;
+  if (m === "edge") {
+    S.beams.push({a: [-140, 0, ZH], b: [-72, 0, ZH], w0: 3, w1: 13, P: r.P0}, {a: [-72, 0, ZH], b: [0, offY, ZH + offZ], w0: 13, w1: 2.6, P: r.P0});
+    add([[-140, 0, ZH], [-72, 0, ZH], [0, offY, ZH + offZ]], r.P0, false);
+    laser = corners(-200, -30, -140, 30, -48, 22); S.extra = corners(-80, -23, -64, 23, -48, 28);
+  } else if (m === "hybrid") {
+    S.beams.push({a: [-S.gap, offY, ZH + offZ], b: [0, 0, ZH], w0: 3, w1: 6, P: r.P0});
+    add([[-112, offY, ZH + offZ], [-S.gap, offY, ZH + offZ], [0, 0, ZH]], r.P0, false);
+    laser = corners(-176, offY - 40, -S.gap, offY + 40, -18 + offZ, ZH + 8 + offZ); S.extra = corners(-196, -78, -1, 78, -48, -26);
+  } else if (m === "pwb") {
+    S.wire = bezier([-S.gap, 32, ZH], [-S.gap + 40, 32, 52], [-34, 0, 52], [0, 0, ZH]);
+    add([[-172, 32, ZH], [-S.gap, 32, ZH]], r.P0, false); add(S.wire, Math.sqrt(r.P0 * r.inWg), false);
+    laser = corners(-176, -8, -S.gap, 72, -18, ZH + 8); S.extra = corners(-196, -78, -1, 78, -48, -26).concat(S.wire);
+  } else if (m === "grating") {
+    const gx = 44 + clamp(s.gr.dx * 3, -16, 16), gy = clamp(s.gr.dy * 3, -18, 18);
+    S.fibre = bezier([-142, 0, 2], [-80, 0, 8], [-14, 0, 112], [24 + gx - 44, gy, 50]);
+    S.beams.push({a: S.fibre[S.fibre.length - 1], b: [gx, gy, ZH + 1], w0: 3, w1: 12, P: r.P0});
+    add(S.fibre, r.P0, false); add([S.fibre[S.fibre.length - 1], [44, 0, ZH + 1]], r.P0, false);
+    add([[44, 0, ZH], [62, 0, ZH]], r.inWg); joint = [44, 0, ZH];
+    laser = corners(-200, -26, -140, 26, -48, 22); S.extra = S.fibre;
+  } else if (m === "hetero" || m === "mtp") {
+    add([[28, 0, 16], [70, 0, 16], [104, 0, 15]], r.P0); add(sCurve(104, 0, 156, 0, 12).map((p, i) => [p[0], 0, 15 + (ZH - 15) * i / 12]), Math.sqrt(r.P0 * r.inWg)); joint = [128, 0, 12];
+    laser = corners(8, -28, 104, 28, 0, 20);
+  } else if (m === "epi") {
+    S.beams.push({a: [88, offY / 3, ZH + offZ / 3], b: [100, 0, ZH], w0: 2.5, w1: 5, P: r.P0});
+    add([[16, offY / 3, ZH + offZ / 3], [88, offY / 3, ZH + offZ / 3], [100, 0, ZH]], r.P0, false); joint = [96, 0, ZH];
+    laser = corners(6, -36, 90, 36, 0, 17);
+  } else { add([[10, 0, ZH + 8], [105, 0, ZH + 8]], r.P0); add([[105, 0, ZH + 8], [105, 0, ZH]], r.P0); joint = [105, 0, ZH + 8]; laser = corners(0, -26, 105, 26, 0, 19); }
+  const arm = r.atMod / 2, armOut = arm * lin(-r.il);
+  add([[wgStart, 0, ZH], [165, 0, ZH]], r.inWg);
+  for (const [y, side] of [[34, 1], [-34, -1]]) {
+    const pts = sCurve(165, 0, RF_VIEW.x0, y).concat(Array.from({length: 19}, (_, i) => [RF_VIEW.x0 + (RF_VIEW.x1 - RF_VIEW.x0) * i / 18, y, ZH]), sCurve(RF_VIEW.x1, y, RF_VIEW.xc, 0));
+    S.paths.push({pts, P: Math.sqrt(arm * armOut), chip: true, side});
+  }
+  S.paths.push({pts: Array.from({length: 29}, (_, i) => [RF_VIEW.xc + (PDX - RF_VIEW.xc) * i / 28, 0, ZH]), P: r.Pmax * lin(s.m.out), chip: true, mod: true});      // its brightness follows the drive
+  S.joint = joint;
+  for (const p of S.paths) { p.T = S.on ? tone(p.P, r.P0) : 0; p.L = lengths(p.pts); }
+  // the electrical side: feed from the source onto the start of the signal electrode, and the photodiode's output
+  S.feed = bezier([212, -122, 8], [214, -86, 40], [208, -30, 34], [RF_VIEW.x0 + 2, 0, 3]); S.feedL = lengths(S.feed);
+  S.gnd = bezier([222, -122, 8], [236, -100, 26], [228, -70, 18], [222, -56, 3]);
+  S.rfout = bezier([PDX + 34, 0, 12], [PDX + 62, 0, 40], [PDX + 70, 0, 22], [PDX + 112, 0, 22]); S.rfoutL = lengths(S.rfout);
+  S.src = corners(186, -148, 238, -118, -18, 8);
+  S.solids = [corners(0, -105, CHIP, 105, -48, 0), laser, S.src, S.rfout.concat(corners(PDX, -19, PDX + 44, 19, 0, 14))].concat(S.extra ? [S.extra] : []);
+  S.laser = laser;
+  return S;
+}
+// perspective camera circling the model, then scaled so the model fills the stage
+function v3Camera(S) {
+  const {w, h} = V3, cx = 220, cy = 0, D = 1500;
+  const cw = Math.cos(V3.yaw), sw = Math.sin(V3.yaw), cp = Math.cos(V3.pitch), sp = Math.sin(V3.pitch);
+  const raw = (x, y, z) => { const X = x - cx, Y = cy - y, x1 = X * cw - Y * sw, y1 = X * sw + Y * cw, k = D / (D - (-y1 * cp + z * sp)); return [x1 * k, -(y1 * sp + z * cp) * k, k]; };
+  let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
+  for (const set of S.solids) for (const p of set) { const q = raw(...p); a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); }
+  const narrow = w < 600, mx = narrow ? 8 : 22, top = narrow ? 44 : 40, bottom = narrow ? 24 : 30;
+  const k = Math.min((w - 2 * mx) / (b - a), (h - top - bottom) / (d - c)) * V3.zoom;
+  const P = (x, y, z) => { const q = raw(x, y, z); return [w / 2 + (q[0] - (a + b) / 2) * k, top + (h - top - bottom) / 2 + (q[1] - (c + d) / 2) * k, q[2] * k]; };
+  return {P, x: cx - D * cp * sw, y: cy + D * cp * cw};
+}
+function v3Size() {
+  const el = $("#view3d"), w = el.clientWidth, h = el.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (!w || !h) return false;
+  V3.w = w; V3.h = h; V3.dpr = dpr;
+  for (const id of ["c3", "c3s"]) { const cv = document.getElementById(id), cw = Math.round(w * dpr), ch = Math.round(h * dpr); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } }
+  return true;
+}
+function v3Pen(x, cam) {
+  const P = cam.P;
+  const path = (pts, closed) => { x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); if (closed) x.closePath(); };
+  const quad = (pts, fill, stroke, lw = 1) => { path(pts, true); if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw; x.stroke(); } };
+  const face = pts => pts.map(p => P(...p));
+  const flat = (x0, y0, x1, y1, z) => face([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]);
+  // a block: the sides that face the camera, then its top. col: [top, side across x, side across y, rim]
+  const box = (x0, y0, x1, y1, z0, z1, col) => {
+    const [top, sx, sy, rim] = col;
+    if (cam.x < x0) quad(face([[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]]), sx); else if (cam.x > x1) quad(face([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]), sx);
+    if (cam.y > y1) quad(face([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]), sy); else if (cam.y < y0) quad(face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]), sy);
+    if (top) quad(flat(x0, y0, x1, y1, z1), top, rim);
+  };
+  const line = (pts, col, lw) => { path(face(pts), false); x.strokeStyle = col; x.lineWidth = lw * P(...pts[pts.length >> 1])[2]; x.stroke(); };
+  return {P, path, quad, face, flat, box, line};
+}
+const glow = T => [[13, `rgba(60,110,255,${.06 * T})`], [6.5, `rgba(80,140,255,${.18 * T})`], [3, `rgba(111,190,255,${.85 * T})`], [1.1, `rgba(232,245,255,${.85 * T * T})`]];
+function v3Paint() {
+  V3.queued = false;
+  if (!V3.r || V3.s.ui.view !== "3d" || !v3Size()) return;
+  const s = V3.s, r = V3.r, S = V3.scene = sceneOf(s, r), m = S.m, L = LOOK[s.plat.id], x = $("#c3").getContext("2d"), cam = V3.cam = v3Camera(S), pen = v3Pen(x, cam), {P, quad, face, flat, box, line} = pen;
+  const {w, h, dpr} = V3;
+  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.globalCompositeOperation = "source-over"; x.setLineDash([]); x.lineJoin = "round"; x.lineCap = "round";
+  const bg = x.createRadialGradient(w / 2, h * .46, 0, w / 2, h * .46, Math.max(w, h) * .75);
+  bg.addColorStop(0, "#161d2a"); bg.addColorStop(1, "#0a0d12"); x.fillStyle = bg; x.fillRect(0, 0, w, h);
+  const dead = !S.on, die = dead ? DULL : III, metal = GOLD;
+  // beside the chip: the RF source behind it, and the laser when it is a separate part
+  const rfSource = () => box(186, -148, 238, -118, -18, 8, ["#2f4c6e", "#182a40", "#223a56", "#6fb3ff"]);
+  const external = () => {
+    if (m === "edge" || m === "grating") {
+      box(-196, -30, -146, 30, -48, -22, ["#262c38", "#161a22", "#1f2530", "#3b4456"]);
+      box(-200, -26, -140, 26, -22, 18, dead ? DULL : ["#4a5263", "#252b37", "#333b4b", "#8d98ae"]);
+      box(-188, -12, -142, 12, 18, 22, die);
+    }
+    if (m === "edge") {
+      box(-80, -8, -64, 8, -48, -24, ["#262c38", "#161a22", "#1f2530", "#3b4456"]);
+      const ring = k => Array.from({length: 36}, (_, i) => { const a = i / 36 * 2 * Math.PI; return [-72, 23 * k * Math.cos(a), ZH + 23 * k * Math.sin(a)]; });
+      quad(face(ring(1)), "rgba(150,200,255,.13)", "rgba(180,215,255,.75)", 1.3); quad(face(ring(.7)), "rgba(170,210,255,.08)");
+    }
+    if (m === "hybrid" || m === "pwb") {
+      const gap = S.gap, dy = m === "pwb" ? 32 : S.offY, dz = m === "pwb" ? 0 : S.offZ;
+      box(-196, -78, -1, 78, -48, -26, ["#232a36", "#151a23", "#1d2430", "#46536b"]);       // the common submount
+      for (const yy of [-24, 24]) box(-160, dy + yy - 8, -gap - 18, dy + yy + 8, -26, -18 + dz, metal);        // solder or bond pads
+      box(-176, dy - 40, -gap, dy + 40, -18 + dz, ZH + 5 + dz, die);
+      line([[-174, dy, ZH + 5.4 + dz], [-gap, dy, ZH + 5.4 + dz]], "rgba(255,225,195,.55)", 1.6);
+      box(-162, dy - 26, -gap - 26, dy - 8, ZH + 5 + dz, ZH + 8 + dz, metal);
+      if (cam.x > -gap) quad(face([[-gap, dy - 40, ZH + dz - 1.5], [-gap, dy + 40, ZH + dz - 1.5], [-gap, dy + 40, ZH + dz + 1.5], [-gap, dy - 40, ZH + dz + 1.5]]), "rgba(255,170,120,.55)");
+    }
+  };
+  const chip = () => {
+    if (!$("#view3d").classList.contains("turning")) { x.save(); x.shadowColor = "rgba(0,0,0,.75)"; x.shadowBlur = 30 * dpr; x.shadowOffsetY = 9000; x.translate(0, -9000 / dpr); quad(flat(6, -96, CHIP - 6, 96, -72), "#000"); x.restore(); }      // the soft shadow is left out while turning
+    box(0, -105, CHIP, 105, -48, -18, [null, L.sub[0], L.sub[1]]);
+    box(0, -105, CHIP, 105, -18, 0, [null, L.box[0], L.box[1]]);
+    quad(flat(0, -105, CHIP, 105, 0), L.top, "rgba(160,190,255,.26)");
+    line([[0, 105, -18], [CHIP, 105, -18]], "rgba(150,185,255,.28)", .7);
+    // travelling-wave electrodes: ground, signal, ground; one waveguide arm runs in each gap
+    for (const [y0, y1] of [[-66, -44], [-24, 24], [44, 66]]) box(RF_VIEW.x0, y0, RF_VIEW.x1, y1, 0, 2.4, metal);
+    // the waveguides: ridges standing on the surface
+    const wgPaths = S.paths.filter(p => p.chip && p.pts.every(q => q[2] === ZH) && p.pts[0][0] >= (m === "mono" ? 105 : m === "hetero" || m === "mtp" ? 156 : m === "epi" ? 100 : 0));
+    const ridges = (z, col, lw) => { for (const p of wgPaths) line(p.pts.map(q => [q[0], q[1], z]), col, lw); };
+    ridges(0, "rgba(0,0,0,.4)", 9); ridges(1.2, L.wgs, 6); ridges(3, L.wgs, 5.6); ridges(ZH, L.wg, 4.2);
+    if (s.plat.id === "sin") quad(flat(RF_VIEW.x0 - 6, -43, RF_VIEW.x1 + 6, 43, ZH + .6), "rgba(160,130,245,.13)", "rgba(185,160,255,.5)");       // bonded lithium niobate over the arms
+    // the photodiode
+    box(PDX, -19, PDX + 44, 19, 0, 10, s.plat.id === "custom" ? ["#7b879e", "#373f50", "#4b556a", "#b9c4da"] : [L.pd, "#35371f", "#4c4f2c", "#d9dfb0"]);
+    box(PDX + 12, -7, PDX + 34, 7, 10, 12.4, metal);
+    // what the method puts on the chip
+    if (m === "grating") {
+      for (let gx = 28; gx < 62; gx += 6) box(gx, -22, gx + 3.2, 22, 0, ZH, [L.wg, L.wgs, L.wgs]);
+      quad(face([[62, -22, ZH], [104, -2.4, ZH], [104, 2.4, ZH], [62, 22, ZH]]), L.wg);
+    }
+    if (m === "hetero" || m === "mtp") {
+      const big = m === "hetero", yy = big ? 28 : 18, x0 = big ? 12 : 24, z1 = big ? ZH + 13 : ZH + 11;
+      box(x0 - 4, -yy - 5, 108, yy + 5, 0, ZH, ["rgba(110,150,225,.35)", "rgba(70,105,175,.5)", "rgba(85,125,200,.5)"]);       // bonding layer
+      box(x0, -yy, 104, yy, ZH, z1, die);
+      quad(face([[104, -yy, ZH], [156, -2, ZH], [104, -yy, z1]]), die[1]); quad(face([[104, yy, ZH], [156, 2, ZH], [104, yy, z1]]), die[2]);
+      quad(face([[104, -yy, z1], [156, -2, ZH + 1], [156, 2, ZH + 1], [104, yy, z1]]), die[0], die[3]);
+      box(x0 + 10, -8, 76, 8, z1, z1 + 3, metal);
+      if (!big) { x.setLineDash([3, 4]); quad(flat(x0 - 12, -yy - 14, 118, yy + 14, ZH + .4), null, "rgba(255,205,160,.65)"); x.setLineDash([]); }
+    }
+    if (m === "epi") {      // a pocket etched through the oxide into the silicon, buffer grown in it, the laser on the buffer
+      const hole = flat(6, -36, 100, 36, 0), deep = -32;
+      x.save(); pen.path(hole, true); x.clip();
+      quad(hole, "#05070b"); quad(flat(6, -36, 100, 36, deep), "#232833");
+      quad(face([[6, -36, deep], [100, -36, deep], [100, -36, 0], [6, -36, 0]]), "#203457"); quad(face([[6, -36, deep], [6, 36, deep], [6, 36, 0], [6, -36, 0]]), "#1a2a47"); quad(face([[100, -36, deep], [100, 36, deep], [100, 36, 0], [100, -36, 0]]), "#2a4470");
+      box(10, -26, 90, 26, deep, -6, ["#8f6d55", "#4a3527", "#624836"]);      // III-V buffer on silicon
+      for (const z of [-26, -19, -12]) { line([[10, 26, z], [90, 26, z]], "rgba(255,222,190,.55)", .7); line([[90, 26, z], [90, -26, z]], "rgba(255,222,190,.4)", .7); }      // dislocation filters
+      box(12, -15, 88, 15, -6, 0, [die[0], die[1], die[2]]);
+      x.restore();
+      quad(hole, null, "rgba(190,214,255,.55)", 1);
+      box(12, -15, 88, 15, 0, ZH + 8, die); box(20, -6, 78, 6, ZH + 8, ZH + 11, metal);
+      for (const y of [-7, 7]) line([[100, y, ZH], [118, y * .55, ZH], [136, 0, ZH]], L.wg, 2);      // two-tip coupler
+    }
+    if (m === "mono") {
+      box(0, -26, 105, 26, 0, ZH + 11, die); box(14, -9, 88, 9, ZH + 11, ZH + 14, metal);
+      line([[105, -26, ZH + 11.4], [105, 26, ZH + 11.4]], "rgba(255,255,255,.85)", 1.2);
+    }
+  };
+  const behind = cam.x >= 0;      // is the camera past the chip's input edge, so that the chip covers what is beside it?
+  rfSource();
+  if (behind) external(); chip(); if (!behind) external();
+  if (m === "pwb") { line(S.wire, "rgba(214,120,226,.34)", 11); line(S.wire, "rgba(240,175,250,.6)", 5); }
+  if (m === "grating") { line(S.fibre, "rgba(90,110,145,.95)", 9); line(S.fibre, "rgba(190,215,255,.4)", 4); line(S.fibre.slice(-5), "#c9d3e6", 12); line(S.fibre.slice(-5), "#6d7890", 7); }
+  // the electrical wiring (its signal is drawn on the moving layer)
+  for (const wire of [S.gnd, S.feed, S.rfout]) { line(wire, "rgba(0,0,0,.5)", 4.4); line(wire, "#8a7638", 2.2); }
+  // light: beams in air, then the light along every path up to the combiner, brightness from the power budget
+  x.globalCompositeOperation = "lighter";
+  for (const b of S.beams) {
+    const T = S.on ? tone(b.P, r.P0) : 0; if (!T) continue;
+    for (const [k, a] of [[1.5, .08], [1, .17], [.45, .26]]) for (const ax of [1, 2]) {
+      const q = (p, d) => { const t = p.slice(); t[ax] += d; return P(...t); };
+      quad([q(b.a, -b.w0 * k), q(b.b, -b.w1 * k), q(b.b, b.w1 * k), q(b.a, b.w0 * k)], `rgba(100,170,255,${a * T})`);
+    }
+  }
+  for (const p of S.paths) {
+    p.q = face(p.pts); p.k = P(...p.pts[p.pts.length >> 1])[2];
+    if (!p.T || p.mod) continue;
+    for (const [lw, col] of glow(p.T)) { pen.path(p.q); x.strokeStyle = col; x.lineWidth = lw * p.k; x.stroke(); }
+  }
+  x.globalCompositeOperation = "source-over";
+  v3Layout(x);
+  v3Over(calm.matches ? null : performance.now());      // at once, so the labels never lag the picture
+}
+// ---- labels and parts: at most four plain labels outside the model, with short leaders; hidden where there is no free place ----
+function hull(pts) {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = list => { const out = []; for (const q of list) { while (out.length > 1 && cross(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop(); out.push(q); } out.pop(); return out; };
+  return half(p).concat(half(p.slice().reverse()));
+}
+function rectHits(b, poly, pad = 3) {      // does the box [x, y, w, h] meet the convex polygon? (separating axes)
+  const r = [[b[0] - pad, b[1] - pad], [b[0] + b[2] + pad, b[1] - pad], [b[0] + b[2] + pad, b[1] + b[3] + pad], [b[0] - pad, b[1] + b[3] + pad]];
+  const axes = [[1, 0], [0, 1]].concat(poly.map((a, i) => { const c = poly[(i + 1) % poly.length]; return [a[1] - c[1], c[0] - a[0]]; }));
+  return !axes.some(([ax, ay]) => { const pr = l => l.map(q => q[0] * ax + q[1] * ay), A = pr(r), B = pr(poly); return Math.max(...A) < Math.min(...B) || Math.max(...B) < Math.min(...A); });
+}
+const inPoly = (q, poly) => rectHits([q[0], q[1], 0, 0], poly, 0);
+function v3Layout(x) {
+  const s = V3.s, r = V3.r, S = V3.scene, P = V3.cam.P, {w, h} = V3, face = pts => hull(pts.map(p => P(...p)));
+  const silhouettes = S.solids.concat(S.beams.map(b => [b.a, b.b]), [S.feed, S.gnd]).map(face), lbl = [];
+  const centre = set => set.reduce((a, p) => a.map((v, i) => v + p[i] / set.length), [0, 0, 0]), top = set => { const c = centre(set); return [c[0], c[1], Math.max(...set.map(p => p[2]))]; };
+  const mid = (RF_VIEW.x0 + RF_VIEW.x1) / 2;
+  const wanted = [
+    {text: r.blocked ? "laser (not possible)" : "laser", at: [top(S.laser)], dir: -90},
+    {text: "modulator", at: [[mid + 20, 66, 2], [mid + 20, -66, 2]], dir: 90},
+    {text: "photodiode", at: [[PDX + 22, 0, 12], [PDX + 44, 19, 10], [PDX + 44, -19, 10], [PDX + 22, 19, 0]], dir: -90},
+    {text: "RF in", at: [[212, -148, 8], [186, -133, 8]], dir: -90},
+  ];
+  if (s.ui.labels) {
+    x.font = `600 12px ${css("--f-display")}`;
+    // the buttons and the hint line are taken places too (measured, since both change with the width)
+    const taken = Array.from(document.querySelectorAll("#view3d .zoom, #view3d .hint")).filter(e => e.offsetWidth).map(e => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]);
+    const electrodes = face(corners(RF_VIEW.x0, -66, RF_VIEW.x1, 66, 0, 3));
+    const across = (q, e) => Array.from({length: 13}, (_, i) => i / 12).some(u => inPoly([q[0] + (e[0] - q[0]) * u, q[1] + (e[1] - q[1]) * u], electrodes));
+    for (const L of wanted) {
+      const tw = Math.ceil(x.measureText(L.text).width) + 4, th = 15; let found = null;
+      for (const d of [14, 22, 32, 44, 56, 66]) { for (const turn of [0, -35, 35, -70, 70, 180, -125, 125]) { for (const at of L.at) {
+        const q = P(...at), a = (L.dir + turn) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), ex = q[0] + d * ux, ey = q[1] + d * uy;
+        const b = [ex - tw / 2 + ux * tw / 2, ey - th / 2 + uy * th / 2, tw, th];
+        if (q[0] < 0 || q[0] > w || q[1] < 0 || q[1] > h || b[0] < 2 || b[1] < 2 || b[0] + tw > w - 2 || b[1] + th > h - 2) continue;
+        if ((L.text !== "modulator" && across(q, [ex, ey])) || silhouettes.some(p => rectHits(b, p)) || taken.some(t => b[0] < t[0] + t[2] + 5 && t[0] < b[0] + tw + 5 && b[1] < t[1] + t[3] + 3 && t[1] < b[1] + th + 3)) continue;
+        found = {text: L.text, q, e: [ex, ey], b}; break;
+      } if (found) break; } if (found) break; }
+      if (found) { lbl.push(found); taken.push(found.b); }
+    }
+  }
+  V3.labels = lbl;
+  const eta = r.c.eta > 0 ? (10 * Math.log10(r.c.eta)).toFixed(2) + " dB" : "–";
+  const j = S.joint;
+  V3.parts = [      // hover or tap a part to read its value
+    {poly: face(corners(j[0] - 16, -16, j[0] + 16, 16, 0, 16)), text: r.blocked ? "coupling: not possible on this material" : `${methodOf(S.m).name}: ${eta} into the waveguide`},
+    {poly: face(S.laser), text: r.blocked ? "laser: not possible on this material" : `laser: ${SI(r.P0, "W")} at ${s.laser.lam} nm`},
+    {poly: face(corners(RF_VIEW.x1, -46, RF_VIEW.x1 + 12, 46, 0, 8)), text: `termination: ${s.m.rs} Ω load at the end of the electrode`},
+    {poly: face(corners(PDX, -19, PDX + 44, 19, 0, 14)), text: r.blocked ? "photodiode: no light" : `photodiode: ${SI(r.avg, "W")}, ${SI(r.Idc, "A")} dc`},
+    {poly: face(corners(PDX + 44, -8, PDX + 112, 8, 10, 40)), text: `RF out: ${r.pout > 0 ? dbm(r.pout).toFixed(1) + " dBm" : "none"}`},
+    {poly: face(S.src), text: `RF in: ${s.d.pin} dBm, peak ${SI(Math.sqrt(2 * s.m.rs * r.pin), "V")} into ${s.m.rs} Ω`},
+    {poly: face(corners(RF_VIEW.x0, -66, RF_VIEW.x1, 66, 0, 6)), text: `Mach–Zehnder: Vπ ${sig(r.vpi, 3)} V, bias ${s.m.bias}°; push-pull, ground–signal–ground`},
+    {poly: face(corners(0, -105, CHIP, 105, -18, 6)), text: `waveguide: ${r.blocked ? "no light" : SI(r.inWg, "W") + " after coupling"}`},
+  ];
+}
+function v3Labels(x) {
+  x.font = `600 12px ${css("--f-display")}`; x.textBaseline = "middle"; x.textAlign = "left";
+  for (const L of V3.labels || []) {
+    x.strokeStyle = "rgba(200,214,238,.6)"; x.lineWidth = 1; x.beginPath(); x.moveTo(L.q[0], L.q[1]); x.lineTo(L.e[0], L.e[1]); x.stroke();
+    x.fillStyle = "#e4eaf4"; x.beginPath(); x.arc(L.q[0], L.q[1], 1.8, 0, 2 * Math.PI); x.fill();
+    x.fillText(L.text, L.b[0] + 2, L.b[1] + L.b[3] / 2);
+  }
+  x.textBaseline = "alphabetic";
+}
+// ---- the moving layer: the drive wave on the electrodes and the light modulated by it, from the same v(t) ----
+const rfTime = now => V3.hold != null ? V3.hold : now == null ? .62 * RF_VIEW.lam / RF_VIEW.u : now / 1000;
+function v3Over(now) {
+  const S = V3.scene; if (!S || !V3.cam) return;
+  const s = V3.s, r = V3.r, x = $("#c3s").getContext("2d"), pen = v3Pen(x, V3.cam), {P, quad, face, line} = pen, t = rfTime(now);
+  const sw = shownSwing(r.x), wave = X => rfWave(X, t), m = X => mzPower(s.m.bias, sw * wave(X)), {x0, x1, xc, u} = RF_VIEW;
+  x.setTransform(V3.dpr, 0, 0, V3.dpr, 0, 0); x.globalCompositeOperation = "source-over"; x.setLineDash([]); x.clearRect(0, 0, V3.w, V3.h);
+  x.lineJoin = "round"; x.lineCap = "round";
+  const N = 48, xs = Array.from({length: N + 1}, (_, i) => x0 + (x1 - x0) * i / N);
+  // the drive wave: the signal electrode brightens and darkens as the voltage travels along it, with the light
+  for (let i = 0; i < N; i++) { const v = wave((xs[i] + xs[i + 1]) / 2); quad(pen.flat(xs[i], -23, xs[i + 1] + .6, 23, 2.6), v >= 0 ? `rgba(255,236,170,${.7 * v})` : `rgba(24,17,4,${-.6 * v})`); }
+  quad(pen.flat(x1 + 2, -46, x1 + 9, 46, 3), "#3a4150", "rgba(190,205,230,.45)");      // the matched load: the wave ends here
+  // light after the combiner: P = Pmax (1 + cos(bias + π v/Vπ))/2, a delayed copy of the drive travelling with the light
+  const out = S.paths.find(p => p.mod);
+  x.globalCompositeOperation = "lighter";
+  if (S.on && out && out.q) {
+    for (let i = 1; i < out.pts.length; i++) { const k = m((out.pts[i][0] + out.pts[i - 1][0]) / 2); for (const [lw, col] of glow(clamp(out.T * 1.15 * k, 0, 1))) { x.lineCap = "butt"; pen.path([out.q[i - 1], out.q[i]]); x.strokeStyle = col; x.lineWidth = lw * out.k * (.55 + .6 * k); x.stroke(); } }
+    x.lineCap = "round";
+    const pd = P(PDX + 4, 0, ZH + 6), kp = m(PDX), R = 18 * pd[2], g = x.createRadialGradient(pd[0], pd[1], 0, pd[0], pd[1], R);
+    g.addColorStop(0, `rgba(150,200,255,${.7 * kp * out.T})`); g.addColorStop(1, "rgba(80,140,255,0)"); x.fillStyle = g; x.fillRect(pd[0] - R, pd[1] - R, 2 * R, 2 * R);
+  }
+  // wavefront marks travelling with the light; on the electrodes the two arms run ahead and behind by opposite phases
+  if (S.on) for (const p of S.paths) {
+    if (!p.T || !p.q) continue;
+    const total = p.L[p.L.length - 1], gap = 20, start = p.pts[0][0];
+    for (let d = (((u * t - start) % gap) + gap) % gap; d < total; d += gap) {
+      let q = along(p.pts, p.L, d), shift = 0;
+      if (p.side) { const f = clamp((q[0] - x0) / (x1 - x0), 0, 1) * (q[0] > x1 ? clamp((xc - q[0]) / (xc - x1), 0, 1) : 1); shift = p.side * 6 * sw * wave(clamp(q[0], x0, x1)) * f; q = along(p.pts, p.L, clamp(d + shift, 0, total)); }
+      const k = p.mod ? m(q[0]) : 1, c = P(...q);
+      const rim = p.side || p.mod, R = clamp((rim ? 2.6 : 1.7) * c[2], rim ? 1.4 : .9, rim ? 6.5 : 4); x.beginPath(); x.arc(c[0], c[1], R, 0, 2 * Math.PI);       // in the modulator and after it: a bead with a dark rim, so it reads on the bright guide
+      x.fillStyle = `rgba(236,247,255,${(rim ? 1 : .85) * p.T * k})`; x.fill(); if (rim) { x.strokeStyle = `rgba(12,40,110,${.9 * p.T * k})`; x.lineWidth = R * .55; x.stroke(); }
+    }
+  }
+  x.globalCompositeOperation = "source-over";
+  v3Labels(x);
+}
+const v3Live = () => V3.s && V3.seen && !document.hidden && !calm.matches;
+function v3Loop(now) { V3.raf = 0; if (!v3Live()) return; if (V3.s.ui.view === "3d") v3Over(now); V3.raf = requestAnimationFrame(v3Loop); }
+function v3Wake() { if (!V3.raf && v3Live()) V3.raf = requestAnimationFrame(v3Loop); }
+function v3Redraw() { if (!V3.queued) { V3.queued = true; requestAnimationFrame(() => { V3.queued = false; v3Paint(); }); } }
+function v3Show(s, r) { V3.s = s; V3.r = r; $("#tip3d").hidden = true; v3Paint(); v3Wake(); }
+function v3Move(d) { if (d.yaw != null) V3.yaw = clamp(d.yaw, -1.3, 1.3); if (d.pitch != null) V3.pitch = clamp(d.pitch, .22, 1.45); if (d.zoom != null) V3.zoom = clamp(d.zoom, .6, 3.5); $("#tip3d").hidden = true; v3Redraw(); }
+function v3Tip(px, py) {
+  const tip = $("#tip3d"), part = (V3.parts || []).find(p => inPoly([px, py], p.poly));
+  tip.hidden = !part; if (!part) return;
+  tip.textContent = part.text;
+  tip.style.left = clamp(px + 12, 6, V3.w - tip.offsetWidth - 6) + "px"; tip.style.top = clamp(py + 14, 6, V3.h - tip.offsetHeight - 6) + "px";
+}
+function v3Init() {
+  const el = $("#view3d"), pts = new Map(); let drag = null, moved = 0, down = null;
+  el.tabIndex = 0;
+  const at = e => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const start = () => { const a = [...pts.values()]; drag = a.length >= 2 ? {pinch: Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) || 1, zoom: V3.zoom} : a.length ? {x: a[0][0], y: a[0][1], yaw: V3.yaw, pitch: V3.pitch} : null; };
+  el.addEventListener("pointerdown", e => { if (e.target.closest("button") || e.button > 0) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch (err) {} moved = 0; down = [e.clientX, e.clientY]; start(); });
+  el.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId) || !drag) { if (e.pointerType !== "touch" && !e.target.closest("button")) v3Tip(...at(e)); return; }
+    pts.set(e.pointerId, [e.clientX, e.clientY]); const a = [...pts.values()];
+    moved = Math.max(moved, Math.hypot(e.clientX - down[0], e.clientY - down[1]));
+    if (drag.pinch) { moved = 99; if (a.length >= 2) v3Move({zoom: drag.zoom * Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) / drag.pinch}); }
+    else if (moved > 4) { el.classList.add("turning"); v3Move({yaw: drag.yaw + (a[0][0] - drag.x) * .006, pitch: drag.pitch + (a[0][1] - drag.y) * .006}); }
+  });
+  const end = e => { const had = pts.delete(e.pointerId); if (!pts.size && el.classList.contains("turning")) { el.classList.remove("turning"); v3Redraw(); } start(); if (had && e.type === "pointerup" && moved <= 4) v3Tip(...at(e)); };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+  el.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") $("#tip3d").hidden = true; });
+  el.addEventListener("wheel", e => { e.preventDefault(); v3Move({zoom: V3.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 40 : 1) * (e.ctrlKey ? .01 : .0015))}); }, {passive: false});
+  const reset = () => v3Move(V3_HOME());
+  el.addEventListener("dblclick", e => { if (!e.target.closest("button")) reset(); });
+  el.addEventListener("keydown", e => {
+    const k = {ArrowLeft: {yaw: V3.yaw - .12}, ArrowRight: {yaw: V3.yaw + .12}, ArrowUp: {pitch: V3.pitch + .1}, ArrowDown: {pitch: V3.pitch - .1}, "+": {zoom: V3.zoom * 1.2}, "=": {zoom: V3.zoom * 1.2}, "-": {zoom: V3.zoom / 1.2}, "0": V3_HOME()}[e.key];
+    if (k && !e.target.closest("button")) { e.preventDefault(); v3Move(k); }
+  });
+  $("#zin").onclick = () => v3Move({zoom: V3.zoom * 1.2}); $("#zout").onclick = () => v3Move({zoom: V3.zoom / 1.2}); $("#zreset").onclick = reset;
+  if (window.ResizeObserver) new ResizeObserver(() => v3Redraw()).observe($("#chain"));
+  if (window.IntersectionObserver) new IntersectionObserver(es => { V3.seen = es[es.length - 1].isIntersecting; v3Wake(); }).observe($("#chain"));
+  document.addEventListener("visibilitychange", v3Wake);
+  if (calm.addEventListener) calm.addEventListener("change", () => { v3Redraw(); v3Wake(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(v3Redraw);
+}
+function v3Keys(s) {
+  const L = LOOK[s.plat.id], m = s.integ.method, pl = PLATFORMS[s.plat.id];
+  const k = [["light", "#6fbeff"], [L.key === "waveguide" ? "waveguide" : L.key + " waveguide", L.wg], [pl.box, L.box[1]], [pl.sub, L.sub[1]], ["III-V", III[0]], ["metal", GOLD[0]]];
+  if (m === "pwb") k.push(["polymer wire", "#d678e2"]);
+  if (m === "epi") k.push(["buffer", "#8f6d55"]);
+  return k.map(([n, c]) => `<span><i style="--k:${c}"></i>${n}</span>`).join("");
+}
+// ---------- the layer stack at the laser-to-waveguide joint (side view, light travels to the right) ----------
+function xsecSvg(s, r) {
+  const id = s.plat.id, m = s.integ.method, pl = PLATFORMS[id];
+  const C = {si: "var(--k-si)", ox: "var(--k-ox)", iii: "var(--k-iii)", au: "var(--k-au)", pm: "var(--k-pm)", core: {soi: "#5b79d6", sin: "var(--k-sin)", inp: "var(--k-iii)", tfln: "var(--k-ln)", custom: "var(--k-ox)"}[id]};
+  const inp = id === "inp", under = inp ? C.iii : C.ox, base = inp ? C.iii : C.si;
+  const rect = (x, y, w, h, f, o = "") => `<rect class="lay" x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${o}/>`;
+  const text = (x, y, t, cls = "", a = "start") => `<text x="${x}" y="${y}" text-anchor="${a}"${cls ? ` class="${cls}"` : ""}>${t}</text>`;
+  const light = d => r.blocked ? "" : `<path class="light" d="${d}"/><path class="obx-flow" d="${d}"/>`;
+  const stack = x0 => { const w = 312 - x0;
+    return rect(x0, 62, w, 30, under, `fill-opacity=".2"`) + rect(x0, 92, w, 10, C.core, `style="fill-opacity:.9"`) + rect(x0, 102, w, 38, under) + rect(x0, 140, w, 38, base, `style="fill-opacity:.7"`) +
+      text(308, 76, inp ? "InP cladding" : "SiO₂ cladding", "", "end") + text(308, 124, id === "soi" ? (m === "epi" ? "SiO₂, 3 µm [19]" : "SiO₂, 2 µm [1]") : pl.box, "i", "end") + text(308, 163, pl.sub, "i", "end") +
+      `<path class="lead" d="M262 97V46"/>` + text(308, 40, id === "soi" ? "Si core, 220 nm [1]" : id === "custom" ? "waveguide core" : pl.core + " core", "i", "end"); };
+  let g = "";
+  if (m === "edge") g = stack(150) + `<path class="lay" fill="var(--k-ox)" d="M66 68Q86 97 66 126Q46 97 66 68Z"/>` + light("M6 97L66 78L150 97H312") + light("M6 97L66 116L150 97") + text(66, 142, "lens or lensed fibre", "", "middle") + text(140, 56, "facet", "", "end") + `<path class="lead" d="M143 60L150 90"/>`;
+  else if (m === "hybrid" || m === "pwb") {
+    const wire = m === "pwb", end = wire ? 96 : 132, dy = wire ? 0 : clamp(s.hy.dy * 7, -12, 12);
+    g = rect(8, 140, 142, 38, "var(--muted)", `style="fill-opacity:.28"`) + stack(150) + rect(10, 66 + dy, end - 10, 60, C.iii) + rect(10, 93 + dy, end - 10, 8, C.iii, `style="fill-opacity:1"`) + rect(22, 126 + dy, end - 38, 14 - dy, C.au, `style="fill-opacity:.85"`) +
+      text(14, 80 + dy, "laser die (III-V)", "i") + text(14, 120 + dy, "bond pad") + text(14, 163, "submount", "i") +
+      (wire ? `<path d="M96 97C112 66 134 66 150 97" fill="none" stroke="var(--k-pm)" stroke-width="9" stroke-linecap="round" opacity=".6"/>` + light(`M30 97H96C112 66 134 66 150 97H312`) + text(123, 56, "polymer wire", "", "middle")
+        : light(`M30 ${97 + dy}H132L150 97H312`) + `<path class="lead" d="M132 52V62M150 52V62M132 57H150"/>` + text(141, 46, `gap ${s.hy.gap} µm`, "i", "middle"));
+  } else if (m === "grating") {
+    const teeth = Array.from({length: 7}, (_, i) => rect(70 + i * 12, 84, 6, 8, C.core, `style="fill-opacity:.9"`)).join("");
+    g = stack(8) + teeth + `<path d="M150 2L118 40" stroke="var(--muted)" stroke-width="17" opacity=".45" fill="none"/>` + light("M152 0L116 43L108 88Q112 97 130 97H312") + text(164, 16, "fibre, tilted", "i") + text(64, 78, "grating", "", "end") + `<path class="lead" d="M66 80L76 86"/>`;
+  } else if (m === "hetero" || m === "mtp") {
+    const x0 = m === "mtp" ? 44 : 14;
+    g = stack(8) + rect(x0 - 4, 56, 196 - x0, 6, C.ox, `style="fill-opacity:.8"`) + `<path class="lay" fill="${C.iii}" style="fill-opacity:.75" d="M${x0} 28H132L188 56H${x0}Z"/>` + rect(x0 + 12, 18, 66, 10, C.au, `style="fill-opacity:.9"`) +
+      light(`M${x0 + 8} 44H108C148 46 140 97 190 97H312`) + text(x0 + 4, 12, m === "mtp" ? "printed III-V coupon" : "bonded III-V", "i") + text(152, 34, "taper") + text(x0 - 2, 76, "bond layer") ;
+  } else if (m === "epi") {      // pocket through the oxide into the silicon; buffer; the laser grown so its active layer meets the core
+    const dy = clamp(s.ep.dy * 20, -8, 8);
+    g = rect(8, 140, 140, 38, C.si, `style="fill-opacity:.7"`) + stack(148) + rect(10, 126 + dy, 128, 34 - dy, "#8f6d55", `style="fill-opacity:.9"`) +
+      [134, 142, 150].map(y => `<path class="lead" d="M10 ${y + dy / 2}H138"/>`).join("") + rect(10, 64 + dy, 128, 62, C.iii, `style="fill-opacity:.55"`) + rect(10, 94 + dy, 128, 6, C.iii, `style="fill-opacity:1"`) + rect(30, 52 + dy, 76, 12, C.au, `style="fill-opacity:.9"`) +
+      light(`M20 ${97 + dy}H138L148 97H312`) + text(14, 80 + dy, "QD laser, grown", "i") + text(14, 172, "buffer ≈ 2 µm on Si [19]", "i") + `<path class="lead" d="M138 40V50M148 40V50M138 45H148"/>` + text(143, 34, `gap ${s.ep.gap} µm`, "i", "middle") + text(14, 36, "pocket in the wafer");
+  } else g = rect(8, 62, 134, 78, C.iii, `style="fill-opacity:.2"`) + stack(142) + rect(8, 86, 134, 22, C.iii, `style="fill-opacity:.95"`) + rect(8, 140, 134, 38, base, `style="fill-opacity:.7"`) + rect(30, 50, 80, 12, C.au, `style="fill-opacity:.9"`) +
+    light("M16 97H312") + `<path d="M142 50V140" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="4 3"/>` + text(142, 40, "butt joint", "i", "middle") + text(14, 80, "active (gain)", "i") + text(14, 163, "same wafer", "i");
+  let out = `<svg class="xs" viewBox="0 0 320 184" role="img" aria-label="Layer stack at the joint: ${esc(methodOf(m).name)} on ${esc(pl.name)}">${g}</svg>`;
+  if (r.blocked) out += `<p class="note">Not possible on this material: no light is drawn.</p>`;
+  else if (m === "edge" || m === "hybrid" || m === "epi") {
+    const c = m === "edge" ? s.c : m === "hybrid" ? hybridC(s) : epiC(s), k = 40 / Math.max(c.w1x + Math.abs(c.dx), c.w2x), ky = 40 / Math.max(c.w1y + Math.abs(c.dy), c.w2y), q = Math.min(k, ky, 60);
+    const el = (cx, cy, rx, ry, a) => `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${Math.max(1, rx).toFixed(1)}" ry="${Math.max(1, ry).toFixed(1)}" ${a}/>`;
+    out += `<svg class="xs" viewBox="0 0 320 116" role="img" aria-label="Mode sizes at the facet, to scale">` +
+      el(80, 58, c.w2x * q, c.w2y * q, `fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="4 3"`) +
+      el(80 + clamp(c.dx * q, -50, 50), 58 - clamp(c.dy * q, -45, 45), c.w1x * q, c.w1y * q, `fill="var(--light)" fill-opacity=".22" stroke="var(--light)" stroke-width="1.5"`) +
+      text(170, 34, "at the facet, to scale", "i") + text(170, 56, `${m === "edge" ? "spot" : "laser"} ${c.w1x} × ${c.w1y} µm`) + text(170, 74, `waveguide ${c.w2x} × ${c.w2y} µm`) + text(170, 92, "(1/e² radii; dashed: guide)") + `</svg>`;
+  } else out += `<p class="note">${m === "grating" ? "The fibre mode must meet the grating from above; sideways it forgives a few µm." : m === "pwb" ? "The printed wire follows the chips wherever they were placed." : "Alignment is set by lithography or the printer, not by assembly."} Not to scale.</p>`;
+  if (m === "epi" && !r.blocked) out += `<p class="note">${EPI_CAVEAT} Not to scale.</p>`;
+  return out;
+}
+// ---------- page ----------
+let boot = OBX.boot("rflink", {
+  template: id => TEMPLATES[id] ? {name: TEMPLATES[id].name, data: TEMPLATES[id].make()} : null,
+  blank: () => ({name: "Untitled link", data: defaultState()}),
+});
+const state = fillDefaults(boot.data || defaultState());
+OBX.header($("#obxbar"), "rflink", boot.id);
+const sel = $("#wgpreset");
+sel.innerHTML += Object.entries(PRESETS_WG).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join("");
+const presetOf = () => Object.keys(PRESETS_WG).find(k => ["w2x", "w2y", "n"].every(f => PRESETS_WG[k][f] === state.c[f])) || "";
+$("#platsel").innerHTML = Object.entries(PLATFORMS).map(([k, p]) => `<option value="${k}">${esc(p.name)}</option>`).join("");
+$("#methodseg").innerHTML = METHODS.map(m => `<button type="button" data-method="${m.id}">${m.short}</button>`).join("");
+$("#sources").innerHTML = SOURCES.map(c => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.ref)}</a><span>${esc(c.gives)}</span></li>`).join("");
+const P2 = w => `${SI(w, "W")} <span class="dbm" style="color:var(--muted)">(${w > 0 ? dbm(w).toFixed(1) + " dBm" : "none"})</span>`;
+const dB = eta => eta > 0 ? `${(10 * Math.log10(eta)).toFixed(2)} dB` : "–";
+const slim = matchMedia("(max-width: 759px)");      // phones get a compact drawing of the chain, at full text size
+function chainSvg(r) {
+  const t = (x, y, s, cls = "", a = "middle") => `<text x="${x}" y="${y}" text-anchor="${a}"${cls ? ` class="${cls}"` : ""}>${s}</text>`;
+  const w = v => SI(v, "W"), id = state.integ.method, m = methodOf(id), how = id === "edge" ? "lens or fibre" : id === "hybrid" ? "butt-coupled die" : m.short.toLowerCase(), inside = ON_CHIP.includes(id);
+  const lit = d => r.blocked ? "" : `<path class="light" d="${d}"/><path class="obx-flow" d="${d}"/>`;
+  const chip = state.plat.id === "custom" ? "chip" : PLATFORMS[state.plat.id].short + " chip";
+  // what stands left of (or on) the chip; E = the chip's input edge, y = the waveguide, k = size
+  const source = (E, y, k) => {
+    const die = (x, w, h = 34 * k) => `<rect class="body iii" x="${x}" y="${y - h / 2}" width="${w}" height="${h}"/>`;
+    if (id === "edge") return `<rect class="body" x="${E - 200 * k}" y="${y - 23 * k}" width="${64 * k}" height="${46 * k}"/><path class="wash" d="M${E - 136 * k} ${y - 9 * k}L${E - 80 * k} ${y - 19 * k}V${y + 19 * k}L${E - 136 * k} ${y + 9 * k}ZM${E - 80 * k} ${y - 19 * k}L${E} ${y}L${E - 80 * k} ${y + 19 * k}Z"/><path class="light" d="M${E - 136 * k} ${y - 9 * k}L${E - 80 * k} ${y - 19 * k}L${E} ${y}L${E - 80 * k} ${y + 19 * k}L${E - 136 * k} ${y + 9 * k}"/><path class="ink" d="M${E - 80 * k} ${y - 29 * k}Q${E - 66 * k} ${y} ${E - 80 * k} ${y + 29 * k}Q${E - 94 * k} ${y} ${E - 80 * k} ${y - 29 * k}Z"/>`;
+    if (id === "hybrid") return die(E - 70 * k, 60 * k) + lit(`M${E - 52 * k} ${y}H${E}`);
+    if (id === "pwb") return die(E - 112 * k, 52 * k) + `<path class="wire" d="M${E - 60 * k} ${y}C${E - 44 * k} ${y - 44 * k} ${E - 16 * k} ${y - 44 * k} ${E} ${y}"/>` + lit(`M${E - 94 * k} ${y}H${E - 60 * k}C${E - 44 * k} ${y - 44 * k} ${E - 16 * k} ${y - 44 * k} ${E} ${y}`);
+    if (id === "grating") { const gx = E + 22 * k; return die(E - 146 * k, 52 * k) + `<path class="wire fibre" d="M${E - 94 * k} ${y}C${E - 44 * k} ${y} ${E - 60 * k} ${y - 66 * k} ${gx - 20 * k} ${y - 62 * k}S${gx - 3 * k} ${y - 50 * k} ${gx} ${y - 40 * k}"/>` + lit(`M${gx} ${y - 40 * k}L${gx + 4 * k} ${y}H${E + 40 * k}`) + `<path class="ink" d="${[-9, -3, 3, 9, 15].map(d => `M${gx + d * k} ${y}v${-6}`).join("")}"/>`; }
+    const x = E + 3, lw = k < 1 ? 11 : 42;      // the laser is on the chip itself
+    let g = die(x, lw, 30 * (k < 1 ? .8 : 1));
+    if (id === "hetero" || id === "mtp") g += `<path class="body iii" d="M${x + lw} ${y - 11 * k}L${x + lw + 22 * k} ${y}L${x + lw} ${y + 11 * k}Z"/>`;
+    if (id === "epi") g += `<rect class="pocket" x="${x - 2}" y="${y - 23 * k}" width="${lw + 4}" height="${46 * k}"/>`;
+    if (id === "mono") g += `<path class="ink" d="M${x + lw} ${y - 22 * k}V${y + 22 * k}"/>`;
+    return g + lit(`M${x + 2} ${y}H${E + (k < 1 ? 16 : 70)}`);
+  };
+  const start = E => id === "grating" ? E + 40 : inside ? E + 70 : E;
+  if (slim.matches) return `<svg class="chain narrow" viewBox="${inside ? "52 0 272 164" : "0 0 320 164"}" role="img" aria-label="${esc(m.name)}: laser, chip with a Mach-Zehnder modulator, photodiode">
+    <rect class="body" x="112" y="34" width="128" height="72"/>${source(112, 70, .55)}
+    ${inside ? "" : t(24, 120, "laser", "", "start") + t(2, 138, w(r.P0), "n", "start")}
+    ${t(inside ? 96 : 84, inside ? 120 : 28, how)}${t(inside ? 96 : 80, 138, dB(r.c.eta), "n")}${t(inside ? 96 : 80, 156, w(r.inWg), "n")}
+    ${lit("M" + (inside ? 126 : id === "grating" ? 126 : 112) + " 70 H126 C140 70 138 56 152 56 H200 C214 56 212 70 226 70 H240")}${lit("M126 70 C140 70 138 84 152 84 H200 C214 84 212 70 226 70")}
+    <path class="rf" d="M158 47 H194 M158 93 H194 M158 70 H194 M176 22 V47 M172 40 L176 47 L180 40"/>${t(176, 14, `RF in ${state.d.pin} dBm`)}
+    ${t(176, 120, "modulator")}${t(176, 138, `Vπ ${sig(r.vpi, 3)} V`, "n")}${t(176, 156, `φ ${state.m.bias}°`, "n")}
+    ${lit("M240 70 H262")}<path class="body" d="M262 52 H274 A18 18 0 0 1 274 88 H262 Z"/><path class="rf" d="M292 70 H314 M308 66 L314 70 L308 74"/>${t(318, 44, "RF out", "", "end")}
+    ${t(272, 120, "photodiode")}${t(272, 138, w(r.avg), "n")}${t(272, 156, SI(r.Idc, "A") + " dc", "n")}</svg>`;
+  return `<svg class="chain" viewBox="${inside ? "190 0 670 170" : "0 0 860 170"}" role="img" aria-label="${esc(m.name)}: laser, chip with a Mach-Zehnder modulator, photodiode">
+    <rect class="body" x="214" y="40" width="450" height="90"/>${t(660, 34, esc(chip), "", "end")}${source(214, 85, 1)}
+    ${inside ? t(214, 146, `${how} laser`, "", "start") + t(214, 162, `${dB(r.c.eta)} → ${w(r.inWg)}`, "n", "start") : t(id === "edge" ? 43 : id === "grating" ? 94 : id === "pwb" ? 128 : 174, 128, "laser") + t(id === "edge" ? 43 : id === "grating" ? 94 : id === "pwb" ? 128 : 174, 146, w(r.P0), "n") + t(id === "edge" ? 140 : 140, 162, `${how} ${dB(r.c.eta)}`, "n")}
+    ${lit(`M${start(214)} 85 H320 C350 85 352 62 382 62 H488 C518 62 520 85 550 85 H664`)}${lit("M320 85 C350 85 352 108 382 108 H488 C518 108 520 85 550 85")}
+    <path class="rf" d="M392 52 H478 M392 85 H478 M392 118 H478 M435 14 V52"/><path class="rf" d="M430 44 L435 52 L440 44"/>${t(446, 22, `RF in ${state.d.pin} dBm`, "", "start")}
+    ${inside ? "" : t(284, 146, "in waveguide") + t(284, 162, w(r.inWg), "n")}${t(435, 146, "Mach–Zehnder")}${t(435, 162, `Vπ ${sig(r.vpi, 3)} V, φ ${state.m.bias}°`, "n")}
+    ${lit("M664 85 H730")}<path class="body" d="M730 62 H752 A23 23 0 0 1 752 108 H730 Z"/>${t(748, 128, "photodiode")}${t(748, 146, `${w(r.avg)}`, "n")}${t(748, 162, SI(r.Idc, "A") + " dc", "n")}
+    <path class="rf" d="M775 85 H846 M838 80 L846 85 L838 90"/>${t(812, 70, "RF out")}</svg>`;
+}
+function selectors() {
+  const p = state.plat.id, m = state.integ.method, pl = PLATFORMS[p];
+  $("#platsel").value = p;
+  document.querySelectorAll("[data-method]").forEach(b => { const c = compat(p, b.dataset.method); b.setAttribute("aria-pressed", b.dataset.method === m); b.classList.toggle("no", c.level === "no"); b.classList.toggle("caution", c.level === "caution"); b.title = c.level === "ok" ? methodOf(b.dataset.method).name : (c.level === "no" ? "Not on this material. " : "With care. ") + c.why; });
+  $("#methodsel").innerHTML = METHODS.map(x => { const c = compat(p, x.id); return `<option value="${x.id}">${esc(x.short)}${c.level === "no" ? " (not on " + pl.short + ")" : c.level === "caution" ? " *" : ""}</option>`; }).join("");
+  $("#methodsel").value = m;
+  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === state.ui.view));
+  $("#labelsbtn").setAttribute("aria-pressed", !!state.ui.labels);
+  document.querySelectorAll("[data-m]").forEach(e => e.hidden = !e.dataset.m.split(" ").includes(m));
+  document.querySelectorAll("[data-p]").forEach(e => e.hidden = (e.dataset.p === "custom") !== (p === "custom"));
+}
+function drawCompare() {
+  const list = compare(state), p = state.plat.id;
+  $("#cmpnote").textContent = `Same laser, modulator and photodiode, each method with its own coupling settings, on ${p === "custom" ? "your own values" : PLATFORMS[p].name}. Edge coupling with zero offsets and a matched spot is ideal alignment, not a typical result. Click a method to switch. * use with care.`;
+  $("#cmp").innerHTML = `<tr><th>method</th><th>laser to waveguide</th><th>link gain</th><th class="nf">noise figure</th></tr>` + list.map(({m, compat: c, r}) => {
+    const name = `<td><button type="button" data-pick="${m.id}">${m.short}${c.level === "caution" ? " *" : ""}</button></td>`, now = m.id === state.integ.method;
+    if (c.level === "no") return `<tr${now ? ` class="now"` : ""}>${name}<td class="why" colspan="3">not possible: ${esc(c.why)}</td></tr>`;
+    return `<tr${now ? ` class="now" aria-current="true"` : ""}>${name}<td class="cpl n">${dB(r.c.eta)}<span class="barv" style="width:${(100 * r.c.eta).toFixed(1)}%"></span></td><td class="n">${r.g > 1e-20 ? (10 * Math.log10(r.g)).toFixed(1) + " dB" : "–"}</td><td class="n nf">${isFinite(r.nf) ? r.nf.toFixed(1) + " dB" : "–"}</td></tr>`;
+  }).join("");
+  const pl = PLATFORMS[p];
+  $("#plat-info").innerHTML = p === "custom" ? `<tr><td colspan="2">Custom: V<sub>π</sub>, losses and responsivity are the values you type. Choose a chip material for typical published ones.</td></tr>`
+    : `<tr><th colspan="2">${esc(pl.name)}: typical values [source]</th></tr>` + pl.info.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("") +
+      `<tr><td>laser integration</td><td>${METHODS.filter(m => compat(p, m.id).level !== "no").map(m => m.short + (compat(p, m.id).level === "caution" ? " *" : "")).join(", ")}</td></tr>`;
+}
+const range = (a, b, n) => Array.from({length: n + 1}, (_, i) => a + (b - a) * i / n);
+function drawTolerance() {
+  const s = state, m = s.integ.method, lam = s.laser.lam, show = (m === "edge" || m === "hybrid" || m === "epi" || m === "grating") && compat(s.plat.id, m).level !== "no";
+  $("#pl-off").parentElement.hidden = !show; $("#tollegend").hidden = !show;
+  if (!show) {
+    $("#tolnote").textContent = compat(s.plat.id, m).level === "no" ? "This method is not possible on this material." : m === "pwb" ? "No assembly tolerance to plot: the wire is written to fit chips placed to about 10 µm [5]. Its loss is a process number." : m === "mtp" ? "Placement error is set by the printer: about ±1 µm sideways keeps coupling above 50 % (simulated, 800 nm) [7]. Not modelled here." : "No assembly alignment: the laser is placed by lithography. The loss is a fixed transition loss; taper length and width errors are not modelled.";
+    return;
+  }
+  const db = e => 10 * Math.log10(Math.max(e, 1e-12));
+  const plot = (half, a, b, label, mark, span) => { const top = Math.max(...a.map(p => p[1]), ...(b || a).map(p => p[1]));
+    return linePlot({x: span || [-half, half], y: [Math.floor(top - 12), Math.min(0, Math.ceil(top + 1))], xlabel: label, ylabel: "coupling (dB)", marks: [{x: mark, label: "now"}], series: [{pts: a, color: "var(--accent)"}].concat(b ? [{pts: b, color: "var(--light)", dash: "5 4"}] : [])}); };
+  $("#tollegend").innerHTML = `<span><i style="--k:var(--accent)"></i>x (in the chip plane)</span><span><i class="dash" style="--k:var(--light)"></i>y (vertical)</span>`;
+  if (m === "grating") {
+    const g = s.gr, t = g.wf * Math.sqrt(0.1 * Math.LN10), half = Math.max(3 * t, 1.2 * Math.abs(g.dx)), at = gr => db(couplingOf({...s, gr}).eta);
+    $("#tolnote").textContent = `1 dB from best: fibre offset ±${sig(t, 3)} µm, wavelength ±${sig(g.bw / 2, 3)} nm.`;
+    $("#tollegend").innerHTML = `<span><i style="--k:var(--accent)"></i>fibre offset, and wavelength</span>`;
+    $("#pl-off").innerHTML = plot(half, range(-half, half, 160).map(v => [v, at({...g, dx: v, dy: 0})]), null, "fibre offset (µm)", g.dx);
+    const span = [g.lc - 1.6 * g.bw, g.lc + 1.6 * g.bw];
+    $("#pl-tilt").innerHTML = plot(0, range(span[0], span[1], 160).map(l => [l, db(couplingOf({...s, laser: {...s.laser, lam: l}}).eta)]), null, "wavelength (nm)", lam, span);
+    return;
+  }
+  const grp = m === "epi" ? "ep" : "hy", c = m === "edge" ? s.c : m === "epi" ? epiC(s) : hybridC(s), tdx = tolerance1dB(c, lam, "dx"), tdy = tolerance1dB(c, lam, "dy");
+  const half = Math.max(3 * Math.max(tdx, tdy), 1.2 * Math.max(Math.abs(c.dx), Math.abs(c.dy))), a = range(-half, half, 160), off = k => a.map(v => [v, db(coupling({...c, dx: 0, dy: 0, tx: 0, ty: 0, [k]: v}, lam).eta)]);
+  $("#pl-off").innerHTML = plot(half, off("dx"), off("dy"), "offset (µm)", c.dx);
+  if (m === "edge") {
+    const ttx = tolerance1dB(c, lam, "tx"), tty = tolerance1dB(c, lam, "ty"), th = Math.max(3 * Math.max(ttx, tty), 1.2 * Math.max(Math.abs(c.tx), Math.abs(c.ty)));
+    $("#tolnote").textContent = `1 dB from best: offset ±${sig(tdx, 3)} µm (x), ±${sig(tdy, 3)} µm (y); tilt ±${sig(ttx, 3)}° (x), ±${sig(tty, 3)}° (y).`;
+    const at = k => range(-th, th, 160).map(v => [v, db(coupling({...c, dx: 0, dy: 0, tx: 0, ty: 0, [k]: v}, lam).eta)]);
+    $("#pl-tilt").innerHTML = plot(th, at("tx"), at("ty"), "tilt (degrees)", c.tx);
+  } else {
+    const G = s[grp].gap, g1 = Math.max(6, 2 * G);
+    $("#tolnote").textContent = `1 dB from best at a ${G} µm gap: lateral ±${sig(tdx, 3)} µm, height ±${sig(tdy, 3)} µm. Right: loss against the gap, with your offsets.`;
+    $("#pl-tilt").innerHTML = plot(0, range(0, g1, 160).map(z => [z, db(couplingOf({...s, [grp]: {...s[grp], gap: z}}).eta)]), null, "gap (µm)", G, [0, g1]);
+  }
+}
+function render() {
+  const r = link(state), s = state, m = s.integ.method, c = compat(s.plat.id, m), pl = PLATFORMS[s.plat.id];
+  selectors();
+  const d3 = s.ui.view === "3d";
+  $("#view3d").hidden = !d3; $("#keys").hidden = !d3; $("#view2d").hidden = d3;
+  if (d3) $("#keys").innerHTML = v3Keys(s); else $("#view2d").innerHTML = chainSvg(r);
+  v3Show(s, r);
+  $("#xsec").innerHTML = xsecSvg(s, r);
+  const gdb = 10 * Math.log10(r.g), ok = r.g > 1e-20;
+  $("#stats").innerHTML = stat("coupling into the waveguide", r.blocked ? "–" : `${(r.c.eta * 100).toFixed(1)} %`, r.blocked ? "not possible on this material" : dB(r.c.eta)) +
+    stat("RF link gain", ok ? `${gdb.toFixed(1)} dB` : "none", "small signal") +
+    stat("noise figure", ok ? `${r.nf.toFixed(1)} dB` : "–", r.blocked ? "no signal" : `${dbm(r.N).toFixed(1)} dBm/Hz noise out`) +
+    stat("spur-free range", ok ? `${r.sfdr.toFixed(1)}` : "–", "dB·Hz^⅔");
+  $("#stats2").innerHTML = stat("1 dB compression", ok ? `${dbm(r.p1).toFixed(1)} dBm` : "–", "RF input, one tone") +
+    stat("signal to noise", ok ? `${(10 * Math.log10(r.snr)).toFixed(1)} dB` : "–", `at ${s.d.pin} dBm in ${SI(s.d.bw, "Hz")}`);
+  const warns = [];
+  if (r.blocked) warns.push(`<b>${esc(methodOf(m).short)} is not possible on ${esc(pl.name)}.</b> ${esc(r.blocked)}`);
+  else {
+    if (c.level === "caution") warns.push(`${esc(methodOf(m).short)} on ${esc(pl.name)}: ${esc(c.why)}`);
+    if (r.c.eta < 0.25) warns.push(`Less than a quarter of the laser power gets into the waveguide (${dB(r.c.eta)}).`);
+    if (!ok) warns.push("No first-order response at this bias (quadrature is 90°).");
+    if (r.x > x1dB()) warns.push("The RF input is above the 1 dB compression point.");
+    if (r.Idc > 0.02) warns.push(`${SI(r.Idc, "A")} of photocurrent: more than many fast photodiodes take.`);
+    if (r.inWg > 0.1) warns.push("Over 100 mW in the waveguide: two-photon absorption and facet damage are not modelled.");
+  }
+  if (m === "epi" && !r.blocked && (s.laser.lam < 1250 || s.laser.lam > 1350)) warns.push("Quantum-dot lasers grown on silicon emit near 1300 nm [19, 20]; the wavelength here is " + s.laser.lam + " nm.");
+  if (s.plat.id !== "custom" && (s.laser.lam < 1500 || s.laser.lam > 1600)) warns.push("The typical material values are for about 1550 nm. They do not follow the wavelength.");
+  if (!r.blocked && r.resp > respLimit(s.laser.lam)) warns.push(`A responsivity of ${sig(r.resp, 3)} A/W is above the quantum limit of ${sig(respLimit(s.laser.lam), 3)} A/W at ${s.laser.lam} nm (one electron per photon), so the RF numbers are not physical.`);
+  $("#warns").innerHTML = warns.map(w => `<li>${w}</li>`).join("");
+  $("#mnote").textContent = methodOf(m).note + (m === "grating" && s.plat.id === "tfln" ? " On thin-film LN the best reported coupler is −3.5 dB [11]." : "") + (m === "hetero" && s.plat.id === "sin" ? " The 0.95 dB used is both steps." : "");
+  $("#eff").textContent = s.plat.id === "custom" ? "" : `${pl.mod}. In force: Vπ = ${sig(r.vpi, 3)} V, modulator loss ${sig(r.il, 3)} dB, waveguide loss ${sig(r.chip, 3)} dB. Photodiode: ${pl.pd}.`;
+  const parts = r.c.items.map(([n, f]) => `${n} ${(f * 100).toFixed(1)} %`).join(", ");
+  const rows = [["laser", r.P0, ""], ["into the waveguide", r.inWg, r.blocked ? "not possible on this material" : parts],
+    ["reaching the modulator", r.atMod, `chip waveguide ${sig(r.chip, 3)} dB`], ["at the photodiode, modulator fully open", r.Pmax, `modulator ${sig(r.il, 3)} dB, output ${s.m.out} dB`], ["at the photodiode, at this bias (average)", r.avg, `bias ${s.m.bias}°`]];
+  const nz = r.noise;
+  $("#budget").innerHTML = `<tr><th>point</th><th>optical power</th><th>loss on the way</th></tr>` + rows.map(([a, p, c]) => `<tr><td>${a}</td><td class="n">${P2(p)}</td><td>${c}</td></tr>`).join("") +
+    `<tr><th>output noise source</th><th>dBm/Hz</th><th>share</th></tr>` + [["thermal", nz.thermal], ["shot", nz.shot], ["laser RIN", nz.rin]].map(([a, v]) => `<tr><td>${a}</td><td class="n">${v > 0 ? dbm(v).toFixed(1) : "–"}</td><td>${(v / r.N * 100).toFixed(1)} %</td></tr>`).join("");
+  drawCompare(); drawTolerance();
+  // two-tone plot: the curves are drawn while the drive is moderate (x ≤ 2 rad); the thin lines are the small-signal laws, which meet at the intercept
+  if (ok) {
+    const floor = dbm(r.N * s.d.bw), ipIn = dbm(r.iip3), hiIn = ipIn + 5, loIn = floor - gdb - 15, inOf = x => dbm((x * r.vpi / Math.PI) ** 2 / (2 * s.m.rs));
+    const a = range(loIn, Math.max(loIn + 1, inOf(2)), 220), t = a.map(p => twoTone(r, s, fromDbm(p)));
+    const ymax = Math.ceil((dbm(r.oip3) + 10) / 10) * 10, ymin = Math.floor((floor - 20) / 10) * 10, law = (m, c) => [[loIn, m * loIn + c], [ipIn, m * ipIn + c]];
+    $("#pl-sfdr").innerHTML = linePlot({x: [loIn, hiIn], y: [ymin, ymax], xlabel: "RF input per tone (dBm)", ylabel: "RF output (dBm)", marks: [{x: s.d.pin, label: "now"}],
+      series: [{pts: law(1, gdb), color: "var(--rail)"}, {pts: law(3, gdb - 2 * ipIn), color: "var(--rail)"}, {pts: a.map((p, i) => [p, dbm(t[i].fund)]), color: "var(--accent)"}, {pts: a.map((p, i) => [p, dbm(t[i].im3)]), color: "var(--light)", dash: "5 4"}, {pts: [[loIn, floor], [hiIn, floor]], color: "var(--muted)", dash: "2 4"}]});
+  } else $("#pl-sfdr").innerHTML = `<p class="note">No signal${r.blocked ? "" : " at this bias"}.</p>`;
+  const Pm = Math.max(200, s.laser.P * 2), ps = range(Pm / 200, Pm, 150).map(p => [p, link({...s, laser: {...s.laser, P: p}})]);
+  const gs = ps.map(([p, q]) => [p, 10 * Math.log10(q.g)]), ns = ps.map(([p, q]) => [p, q.nf]);
+  const lo = ok ? Math.floor(Math.min(gdb, 0) / 10) * 10 - 20 : -60, hi = ok ? Math.ceil(Math.max(r.nf, 20) / 10) * 10 + 20 : 40;
+  $("#pl-gain").innerHTML = linePlot({x: [0, Pm], y: [lo, hi], xlabel: "laser power (mW)", ylabel: "dB", marks: [{x: s.laser.P, label: "now"}], series: [{pts: gs, color: "var(--accent)"}, {pts: ns, color: "var(--light)"}]});
+  sel.value = presetOf();
+}
+function thumbSvg() {
+  const r = link(state), m = state.integ.method, on = !r.blocked, o = on ? Math.max(.15, Math.min(1, r.c.eta)) : 0, red = "#4f7cf7", line = "#8193b8";
+  const chip = `<path d="M62 78h120l12-10v8l-12 10H62z" fill="${line}" fill-opacity=".28" stroke="${line}" stroke-width="1.6" stroke-linejoin="round"/><path d="M62 78l12-52h120l-12 52z" fill="${line}" fill-opacity=".1" stroke="${line}" stroke-width="1.6" stroke-linejoin="round"/><path d="M104 38h46M96 69h46" stroke="#c9a037" stroke-width="3.5"/><path d="M166 44h14l-3 14h-14z" fill="#c9a037" fill-opacity=".5" stroke="#c9a037" stroke-width="1.6"/>`;
+  const wg = on ? `<path d="M${m === "hetero" || m === "mtp" || m === "mono" || m === "epi" ? 86 : 68} 52H86C94 52 94 45 104 45H138C147 45 147 52 155 52H164M86 52C94 52 92 62 101 62H136C146 62 147 52 155 52" fill="none" stroke="${red}" stroke-width="2.2" stroke-opacity="${(.5 + .5 * o).toFixed(2)}"/>` : "";
+  const die = (x, y, w, h) => `<path d="M${x} ${y}h${w}v${h}h-${w}z" fill="#d98a4a" fill-opacity=".65" stroke="#c97b3d" stroke-width="1.6"/>`;
+  const beam = d => on ? `<path d="${d}" fill="none" stroke="${red}" stroke-width="2.2"/>` : "";
+  const src = {edge: die(8, 43, 20, 18) + `<ellipse cx="45" cy="52" rx="4" ry="14" fill="${line}" fill-opacity=".25" stroke="${line}" stroke-width="1.6"/>` + beam("M28 52L45 43L68 52L45 61L28 52"),
+    grating: die(8, 56, 20, 18) + `<path d="M28 64C46 62 52 8 80 24" fill="none" stroke="${line}" stroke-width="4"/>` + beam("M80 24L84 52"),
+    hybrid: die(24, 41, 36, 22) + beam("M32 52H68"), pwb: die(12, 48, 28, 20) + `<path d="M40 58C46 30 60 30 68 52" fill="none" stroke="#c06ac8" stroke-width="5" stroke-linecap="round"/>` + beam("M20 58H40C46 30 60 30 68 52"),
+    hetero: die(70, 40, 18, 18) + `<path d="M88 40L102 50L88 58Z" fill="#d98a4a" fill-opacity=".65"/>`, epi: `<path d="M66 38h24v30h-24z" fill="none" stroke="${line}" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M69 58h18v7h-18z" fill="#8f6d55" stroke="#8f6d55" stroke-width="1.6"/>` + die(69, 44, 18, 14) + beam("M72 52H92"), mtp: die(72, 43, 16, 15), mono: die(67, 43, 22, 17)}[m];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 112">${chip}${wg}${src}<path d="M178 52h18M190 47l6 5-6 5" fill="none" stroke="${line}" stroke-width="1.6"/><path d="M123 8v28M118 29l5 8 5-8" fill="none" stroke="#3f8fd8" stroke-width="1.8"/></svg>`;
+}
+let saveTimer = null;
+const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => OBX.save(boot.id, state, thumbSvg()), 400); };
+let drawQueued = false;
+const fill = bindFields(state, el => { if (el.type === "checkbox" || el.dataset.f.startsWith("c.")) syncFields(el); if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; render(); }); } save(); });
+function syncFields(from) {      // the waveguide mode appears under more than one method: keep its twins in step
+  document.querySelectorAll(`[data-f="${from.dataset.f}"]`).forEach(el => { if (el === from) return; if (el.type === "checkbox") el.checked = from.checked; else el.value = from.value; });
+}
+const change = f => () => { f(); fill(); render(); save(); };
+const swap = el => { el.classList.remove("obx-swap"); void el.offsetWidth; el.classList.add("obx-swap"); };
+const setMethod = id => { if (state.integ.method === id) return; change(() => state.integ.method = id)(); swap($("#p-joint")); swap($("#p-couple")); };
+const setPlatform = id => { if (state.plat.id === id) return; change(() => applyPlatform(state, id))(); swap($("#p-joint")); swap($("#d-cmp")); };
+const setView = v => { if (state.ui.view === v) return; change(() => state.ui.view = v)(); swap($(v === "3d" ? "#view3d" : "#view2d")); v3Wake(); };
+sel.onchange = () => { const p = PRESETS_WG[sel.value]; if (p) change(() => Object.assign(state.c, {w2x: p.w2x, w2y: p.w2y, n: p.n}))(); };
+$("#platsel").onchange = () => setPlatform($("#platsel").value);
+$("#methodsel").onchange = () => setMethod($("#methodsel").value);
+$("#methodseg").onclick = e => { const b = e.target.closest("[data-method]"); if (b) setMethod(b.dataset.method); };
+$("#cmp").onclick = e => { const b = e.target.closest("[data-pick]"); if (b) setMethod(b.dataset.pick); };
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
+$("#labelsbtn").onclick = change(() => state.ui.labels = !state.ui.labels);
+const TOURS = {
+  silicon: {name: "Silicon photonic link", steps: [
+    {el: "#chain", text: "A laser is coupled into a chip, a <b>Mach–Zehnder</b> writes an RF signal onto the light, and a photodiode turns it back into current. The drive wave runs along the middle electrode <b>with the light</b>. Drag the picture to turn it."},
+    {el: "#budget", text: "Follow the <b>optical power</b>: every decibel lost before the photodiode costs <b>two decibels of RF gain</b>, because gain goes as the photocurrent squared."},
+    {el: "#p-laser", text: "Raise the laser from 20 mW to 80 mW and watch the gain and noise figure.", actLabel: "Set 80 mW", act: change(() => state.laser.P = 80)},
+    {el: "#stats", text: "Four times the power gave 12 dB more gain. The noise figure improved less, because <b>shot noise and RIN</b> grow with the photocurrent too."},
+    {el: "#p-mod", text: "Move the bias away from quadrature, to 150°.", actLabel: "Bias 150°", act: change(() => state.m.bias = 150)},
+    {el: "#pl-sfdr", text: "Gain and the third-order product both fall with sin φ, so the <b>intercept stays put</b>, while the lower photocurrent lowers the noise."},
+  ]},
+  align: {name: "Laser-to-waveguide alignment", steps: [
+    {el: "#p-couple", text: "An uncoated InP facet with an elliptical mode, and a round spot that is <b>0.3 µm and 0.2 µm off</b>.", enter: () => { setMethod("edge"); $("#d-couple").open = true; }},
+    {el: "#budget", text: "The coupling splits into overlap in x, overlap in y and the facet reflection."},
+    {el: "#p-couple", text: "Centre the spot.", actLabel: "Zero the offsets", act: change(() => { state.c.dx = 0; state.c.dy = 0; })},
+    {el: "#pl-off", text: "The vertical direction is the tight one: the mode is thinner there, so the curve in <b>y</b> is narrower."},
+    {el: "#p-couple", text: "Shape the spot to match the mode, and coat the facet.", enter: () => $("#d-couple").open = true, actLabel: "Match and coat", act: change(() => { state.c.w1x = 1.4; state.c.w1y = 0.6; state.c.ar = true; })},
+    {el: "#tolnote", text: "A smaller spot couples more but tolerates <b>less offset</b> and more tilt: that trade is fixed by diffraction."},
+  ]},
+  hetero: {name: "Hybrid vs heterogeneous integration", steps: [
+    {el: "#chain", text: "A silicon chip cannot make its own light. Here a finished <b>III-V laser die</b> is flip-chipped next to the facet: <b>hybrid</b> integration. Drag the picture to look at the joint.", enter: () => { setPlatform("soi"); setMethod("hybrid"); setView("3d"); }},
+    {el: "#p-couple", text: "The die has to be placed to a fraction of a micrometre. Let its height come out <b>0.8 µm</b> wrong.", actLabel: "Bond height 0.8 µm", act: change(() => state.hy.dy = 0.8)},
+    {el: "#stats", text: "Coupling fell, and the RF gain fell by <b>twice as many decibels</b>. The laser mode is flat, so height is tighter than sideways position."},
+    {el: "#p-how", text: "Instead, bond unpatterned III-V onto the silicon and define the laser by lithography: <b>heterogeneous</b> integration.", actLabel: "Bond the III-V", act: () => setMethod("hetero")},
+    {el: "#p-joint", text: "Light now moves down into the silicon through an <b>adiabatic taper</b>. There is nothing to align at assembly; the loss is set by the process, typically 0.2–0.5 dB."},
+    {el: "#cmp", text: "The same link with every method. The bars are laser-to-waveguide coupling; click a row to see that geometry."},
+    {el: "#p-how", text: "Can the III-V be <b>grown</b> on the silicon instead? Choose <b>epitaxial</b>: a quantum-dot laser in a pocket, butt-coupled to the waveguide.", actLabel: "Grow it", act: () => setMethod("epi")},
+    {el: "#p-joint", text: "A thick buffer catches most of the crystal defects, but it lifts the laser too far for a taper, so it butts against the waveguide. Still research: about <b>6.7 dB</b>, estimated for an early device."},
+    {el: "#p-how", text: "Could the laser simply be part of the chip? Try <b>monolithic</b> on silicon.", actLabel: "Try monolithic", act: () => setMethod("mono")},
+    {el: "#warns", text: "It is not computed: silicon is not a laser material. Move to <b>indium phosphide</b>, where one growth makes laser and waveguide.", actLabel: "Switch to InP", act: () => setPlatform("inp")},
+    {el: "#plat-info", text: "InP has an efficient modulator but loses more, in the modulator and about <b>2 dB/cm</b> in its waveguides against 0.1–0.3 on silicon nitride or lithium niobate, and needs a III-V wafer. Nothing wins everywhere."},
+  ]},
+};
+// a highlighted part may sit in a closed <details>: open what is around it before the step shows
+for (const T of Object.values(TOURS)) for (const step of T.steps) {
+  const own = step.enter;
+  step.enter = () => { for (let n = $(step.el); n; n = n.parentElement) if (n.tagName === "DETAILS") n.open = true; if (own) own(); };
+}
+if (boot.isNew && TOURS[boot.template]) state.guide = boot.template;      // so Guide restarts the same walkthrough later
+const guide = TOURS[state.guide] ? state.guide : "silicon";
+if (guide === "align") $("#d-tol").open = true;
+slim.addEventListener("change", render);
+v3Init(); render(); drawChecks(); save();
+$("#guidebtn").onclick = () => OBX.tour(TOURS[guide]);
+if (boot.isNew && TOURS[boot.template]) OBX.tour(TOURS[boot.template]);
+</script>
+</body>
+</html>

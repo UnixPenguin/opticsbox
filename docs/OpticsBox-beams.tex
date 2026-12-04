@@ -1,0 +1,726 @@
+\documentclass[10pt,a4paper]{article}
+% Only packages already in the local MiKTeX tree (no geometry/mathtools/fancyhdr).
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{array,tabularx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{tcolorbox}
+
+% ---------- page layout (A4, by hand) ----------
+\setlength{\paperwidth}{210mm}\setlength{\paperheight}{297mm}
+\setlength{\pdfpagewidth}{\paperwidth}\setlength{\pdfpageheight}{\paperheight}
+\setlength{\textwidth}{166mm}\setlength{\oddsidemargin}{22mm}\addtolength{\oddsidemargin}{-1in}
+\setlength{\evensidemargin}{\oddsidemargin}
+\setlength{\textheight}{245mm}\setlength{\topmargin}{18mm}\addtolength{\topmargin}{-1in}
+\setlength{\headheight}{0pt}\setlength{\headsep}{0pt}\setlength{\footskip}{12mm}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt plus 1pt}
+\renewcommand{\arraystretch}{1.15}
+
+% ---------- colours and headings ----------
+\definecolor{accent}{HTML}{1F5C99}
+\definecolor{soft}{HTML}{EEF3F9}
+\definecolor{rule}{HTML}{B9CBE0}
+\definecolor{muted}{HTML}{5A6470}
+\titleformat{\section}{\large\bfseries\color{accent}}{\thesection}{0.7em}{}[{\color{rule}\titlerule[0.6pt]}]
+\titleformat{\subsection}{\normalsize\bfseries\color{accent}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+
+% one box per element: title, then content
+\newtcolorbox{comp}[1]{colback=white,colframe=rule,boxrule=0.6pt,arc=2pt,
+  left=7pt,right=7pt,top=5pt,bottom=5pt,before skip=8pt,after skip=8pt,
+  title={#1},coltitle=accent,colbacktitle=soft,fonttitle=\bfseries,toptitle=2pt,bottomtitle=2pt}
+\newtcolorbox{keybox}{colback=soft,colframe=soft,arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,
+  before skip=8pt,after skip=8pt}
+
+\newcommand{\pars}[1]{\textcolor{muted}{\normalfont\small #1}}
+\newcommand{\jj}{\mathrm{j}}
+\newcommand{\e}{\mathrm{e}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\T}{\mathsf{T}}
+\allowdisplaybreaks
+
+\begin{document}
+
+% ---------- title ----------
+\begin{center}
+  {\LARGE\bfseries\color{accent} OpticsBox}\\[3pt]
+  {\large Beams, cavities and alignment: equation reference}\\[4pt]
+  {\small\color{muted} The formulas behind the \emph{Beams \& cavities} page (\texttt{beams.html}) and the \emph{Alignment}
+  (\texttt{align.html}). The Python library \texttt{opticsbox\_beams.py} implements the same equations and is checked against the
+  pages' own code (agreement better than $10^{-10}$, Section~\ref{sec:checks}).}
+\end{center}
+\vspace{2pt}
+
+\setcounter{tocdepth}{1}\tableofcontents
+
+% =====================================================================
+\section{Conventions}
+
+\paragraph{Rays.} A paraxial ray at a plane $z$ is $(x,\theta)^{\T}$ with the \emph{real} slope $\theta=\dd x/\dd z$, as in Saleh \& Teich~\cite{ST}.
+An optical system maps it linearly,
+\[
+  \begin{pmatrix}x_2\\ \theta_2\end{pmatrix} = \begin{pmatrix}A & B\\ C & D\end{pmatrix}\begin{pmatrix}x_1\\ \theta_1\end{pmatrix},
+  \qquad \det M = AD-BC = \frac{n_1}{n_2},
+\]
+where $n_1$, $n_2$ are the indices at the input and output planes. Elements met in the order $M_1, M_2,\dots,M_N$ give
+\[
+  \boxed{\,M = M_N\cdots M_2\,M_1\,}.
+\]
+Siegman~\cite{Siegman} uses the \emph{reduced} slope $n\theta$ instead; then every matrix has $\det = 1$. The two conventions differ only
+by $\operatorname{diag}(1,n)$ at each end and give the same beams; OpticsBox uses real slopes throughout.
+
+\paragraph{Gaussian beams.} The field of the fundamental mode is taken as $\propto \e^{-\jj kz}$ (the same sign as the chip tool),
+with $k = 2\pi n/\lambda$, $\lambda$ the \emph{vacuum} wavelength and $n$ the local index. The complex beam parameter $q$ is
+\[
+  \frac{1}{q} = \frac{1}{R} - \jj\,\frac{\lambda}{\pi n w^2},\qquad
+  u(x,y) \propto \exp\!\Bigl(-\jj\,\frac{k\,(x^2+y^2)}{2q}\Bigr),
+\]
+with $w$ the $1/\e^2$ intensity radius and $R$ the wavefront radius ($R>0$ for a beam diverging past its waist). At a waist $q = \jj z_R$, and
+\[
+  q(z) = (z - z_0) + \jj z_R,\qquad z_R = \frac{\pi n w_0^2}{\lambda}.
+\]
+So $\operatorname{Re} q$ is the distance \emph{past} the waist, and $\operatorname{Im} q = z_R$.
+
+\paragraph{Mirrors} are unfolded: a reflection is drawn as a transmission through a lens-like element and the beam continues in the
+same direction. A mirror of radius $R$ is focusing for $R>0$ (concave).
+
+\paragraph{Planes.} With a beam folded off a tilted mirror, the \emph{tangential} plane ($t$) is the plane of incidence and the
+\emph{sagittal} plane ($s$) is perpendicular to it. Each element has a $t$ and an $s$ matrix; for a round, untilted element they are
+equal. A beam is traced separately in the two planes: $q_t$ and $q_s$.
+
+\paragraph{Units.} The core maths takes any single length unit, with $\lambda$ in the same unit. The beams page works in mm (it displays
+$\lambda$ in nm, radii in µm/mm, tilts in mrad, angles of incidence in degrees). The fiber section of the alignment page works in µm.
+
+% =====================================================================
+\section{Element matrices}
+
+\begin{comp}{Free space (or a uniform medium) of length $d$}
+\[
+  P(d) = \begin{pmatrix}1 & d\\ 0 & 1\end{pmatrix}.
+\]
+\pars{With real slopes this holds inside any medium; the beam there uses $q$ with that medium's $n$.}
+\end{comp}
+
+\begin{comp}{Thin lens \pars{(focal length $f$; $f>0$ converging)}}
+\[
+  L(f) = \begin{pmatrix}1 & 0\\ -1/f & 1\end{pmatrix}.
+\]
+\end{comp}
+
+\begin{comp}{Interfaces $n_1\to n_2$ \pars{(flat; curved with radius $R>0$ when its centre of curvature lies after the surface)}}
+\[
+  S_{\text{flat}} = \begin{pmatrix}1 & 0\\ 0 & n_1/n_2\end{pmatrix},\qquad
+  S_{\text{curved}}(R) = \begin{pmatrix}1 & 0\\ \dfrac{n_1-n_2}{n_2 R} & \dfrac{n_1}{n_2}\end{pmatrix}.
+\]
+\pars{Snell's law for small angles; $\det = n_1/n_2$.}
+\end{comp}
+
+\begin{comp}{Plane-parallel slab \pars{(thickness $d$, index $n$, in a medium $n_0$)}}
+\[
+  S_{\text{flat}}(n\!\to\!n_0)\;P(d)\;S_{\text{flat}}(n_0\!\to\!n) = \begin{pmatrix}1 & d\,n_0/n\\ 0 & 1\end{pmatrix}.
+\]
+\pars{It acts like free space of length $d\,n_0/n$, so it moves a focus behind it by $d(1-n_0/n)$.}
+\end{comp}
+
+\begin{comp}{Thick lens \pars{(surfaces $R_1$, $R_2$ with the sign rule above; biconvex $R_1>0$, $R_2<0$; centre thickness $d$)}}
+\[
+  M = S_{\text{curved}}(n\!\to\!n_0, R_2)\;P(d)\;S_{\text{curved}}(n_0\!\to\!n, R_1),\qquad
+  -C = \frac{1}{f} = \frac{n-n_0}{n_0}\Bigl[\frac{1}{R_1} - \frac{1}{R_2} + \frac{(n-n_0)\,d}{n\,R_1R_2}\Bigr],
+\]
+the lensmaker's equation (in air, $n_0=1$).
+\end{comp}
+
+\begin{comp}{Curved mirror at angle of incidence $\vartheta$ \pars{(radius $R$, $R>0$ concave; unfolded)}}
+\[
+  M_t = \begin{pmatrix}1 & 0\\ -\dfrac{2}{R\cos\vartheta} & 1\end{pmatrix},\qquad
+  M_s = \begin{pmatrix}1 & 0\\ -\dfrac{2\cos\vartheta}{R} & 1\end{pmatrix},
+\]
+i.e.\ focal lengths $f_t = \tfrac12 R\cos\vartheta$ and $f_s = R/(2\cos\vartheta)$ (Kogelnik et al.~\cite{KIDS}, Siegman~\cite{Siegman}).
+A flat mirror ($R=\infty$) is the identity. \pars{The difference $f_s - f_t = \tfrac12 R\sin\vartheta\tan\vartheta$ is the astigmatism of a fold.}
+\end{comp}
+
+\begin{comp}{Tilted plate and Brewster plate \pars{(thickness $d$ between the faces, index $n$, in $n_0$, incidence $\vartheta$, inside $\vartheta'$)}}
+A flat surface met at angle $\vartheta$ ($n_0\sin\vartheta = n\sin\vartheta'$) is, in the tangential plane,
+$\bigl(\begin{smallmatrix}\cos\vartheta'/\cos\vartheta & 0\\ 0 & n_0\cos\vartheta/(n\cos\vartheta')\end{smallmatrix}\bigr)$
+(the footprint is stretched), and in the sagittal plane the usual $S_{\text{flat}}$. With the path $L = d/\cos\vartheta'$ inside,
+surface$\,\cdot P(L)\cdot\,$surface is free space of effective length
+\[
+  d_t = L\,\frac{n_0}{n}\,\frac{\cos^2\vartheta}{\cos^2\vartheta'},\qquad d_s = L\,\frac{n_0}{n}.
+\]
+At Brewster's angle in air ($\tan\vartheta_B = n$, so $\cos\vartheta_B/\cos\vartheta' = 1/n$ and $L = d\sqrt{n^2+1}/n$):
+\[
+  d_t = \frac{d\sqrt{n^2+1}}{n^4},\qquad d_s = \frac{d\sqrt{n^2+1}}{n^2},\qquad d_s - d_t = N d,\quad N = \frac{\sqrt{n^2+1}\,(n^2-1)}{n^4},
+\]
+the result of Kogelnik, Ippen, Dienes and Shank~\cite{KIDS}. ($d = 1$~mm, $n = 1.6$: $d_t = 0.288$~mm, $d_s = 0.737$~mm.)
+The plate's astigmatism has the opposite sign to that of a fold mirror. The $g=0$ stability edges of the two planes coincide when
+$d_s - d_t = \sum_i (f_{s,i} - f_{t,i})$ over the fold mirrors, i.e.\ $2Nd = R\sin\vartheta\tan\vartheta$ for one fold mirror
+and $Nd = R\sin\vartheta\tan\vartheta$ for two equal folds (Z or X cavity); the other edges match only approximately (well when the
+long arms are much longer than $f$).
+\pars{Implemented in the Python library (\texttt{tilted\_plate}, \texttt{brewster\_plate}) and as the beams page's ``Brewster'' element.
+The compensation condition is derived here from the effective lengths and checked numerically (both planes at $m=\mp1$ to $10^{-14}$);
+$d_t$, $d_s$ were checked against a secondary source, the original paper was not read for this document.}
+\end{comp}
+
+% =====================================================================
+\section{Misalignment: augmented $3\times3$ matrices}
+A misaligned system still maps rays linearly, but with an offset. With $(x,\theta,1)^{\T}$ (Siegman~\cite{Siegman}, §15.4):
+\[
+  \begin{pmatrix}x_2\\ \theta_2\\ 1\end{pmatrix} = \begin{pmatrix}A & B & E\\ C & D & F\\ 0 & 0 & 1\end{pmatrix}
+  \begin{pmatrix}x_1\\ \theta_1\\ 1\end{pmatrix},
+\]
+and these compose like $2\times2$ matrices, $\mathcal{M} = \mathcal{M}_N\cdots\mathcal{M}_1$. The $ABCD$ block is unchanged, so the
+beam \emph{size} is not affected; $E$, $F$ move and tilt its axis.
+
+\begin{keybox}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.40\linewidth}X@{}}
+Thin element displaced by $\Delta$, tilted by $\delta$ &
+  $E = \Delta(1-A) - B\delta$,\quad $F = -C\Delta + \delta(1-D)$\\
+Element of length $L_z$ (slab, thick lens), tilted about its entrance &
+  $E = \Delta(1-A) - B\delta + L_z\delta$,\quad $F = -C\Delta + \delta(1-D)$\\
+Mirror displaced by $\Delta$, tilted by $\alpha$ in the plane of incidence & $E = 0$,\quad $F = -C\Delta + 2\alpha$\\
+Mirror tilted by $\alpha$ out of the plane of incidence & $F = 2\alpha\cos\vartheta$ (sagittal plane)\\
+\end{tabularx}
+\end{keybox}
+Examples: a lens decentred by $\Delta$ deflects a centred ray by $\Delta/f$; a tilted slab in air shifts the beam sideways by
+$d\,\delta\,(1-1/n)$ without changing its direction (the plane-parallel-plate shift); a flat mirror tilted by $\alpha$ deflects the
+reflected beam by $2\alpha$. The out-of-plane factor follows from the reflection law $\mathbf{r}' = \mathbf{r} - 2(\mathbf{r}\cdot\hat{\mathbf{n}})\hat{\mathbf{n}}$:
+tilting $\hat{\mathbf{n}}$ about the in-plane axis by $\alpha$ changes $\mathbf{r}'$ by $2\alpha\cos\vartheta$ to first order.
+
+% =====================================================================
+\section{Gaussian beams}
+
+\paragraph{ABCD law.} With the real-slope matrices and $q$ taken in the local medium,
+\[
+  \boxed{\,q_2 = \frac{A\,q_1 + B}{C\,q_1 + D}\,}
+\]
+(Kogelnik \& Li~\cite{KL}). Free space adds $d$ to $q$; a thin lens adds $-1/f$ to $1/q$; a flat interface $n_1\to n_2$ multiplies
+$q$ by $n_2/n_1$, so $q/n$ is continuous across it.
+
+\paragraph{Beam from $q$.} From $1/q = 1/R - \jj\lambda/(\pi n w^2)$:
+\[
+  w = \sqrt{\frac{-\lambda}{\pi n\,\operatorname{Im}(1/q)}},\qquad R = \frac{1}{\operatorname{Re}(1/q)},\qquad
+  z - z_0 = \operatorname{Re} q,\qquad z_R = \operatorname{Im} q,\qquad w_0 = \sqrt{\frac{\lambda z_R}{\pi n}},
+\]
+and the usual $w(z) = w_0\sqrt{1+(z/z_R)^2}$, $R(z) = z\,[1+(z_R/z)^2]$, far-field half-angle $\theta_0 = \lambda/(\pi n w_0)$.
+
+\paragraph{Gouy phase.} Through a system, the on-axis phase of the fundamental mode lags that of a plane wave by
+\[
+  \psi = -\arg\Bigl(A + \frac{B}{q_1}\Bigr),
+\]
+which for free space of length $L$ from a waist is $\arctan(L/z_R)$; from $-z$ to $+z$ through a focus it is $2\arctan(z/z_R)$. The page sums
+$\psi$ over every free-space piece separately, so the total is not wrapped into $(-\pi,\pi]$. A Hermite--Gaussian $\mathrm{TEM}_{mn}$ picks
+up $(m+\tfrac12)\psi_t + (n+\tfrac12)\psi_s$.
+
+\paragraph{Results used as checks.} A waist $w_0$ at distance $z$ before a lens $f$ is imaged to a waist at
+$z' = f + (z-f)f^2/[(z-f)^2+z_R^2]$ behind it, of size $w_0' = w_0 f/\sqrt{(z-f)^2+z_R^2}$ (Saleh \& Teich~\cite{ST}); a collimated beam
+($z=0$) focuses to $w_0' = (\lambda f/\pi w_0)/\sqrt{1+(f/z_R)^2}$; a waist one focal length before the lens gives a waist one focal length after it,
+$w_0' = \lambda f/(\pi w_0)$.
+
+% =====================================================================
+\section{Resonators}
+
+\subsection{Round trip, stability and the cavity mode}
+For a reference plane inside the cavity, the round-trip matrix $M_{\text{rt}}$ is the product of every element met in one round
+trip. A standing-wave cavity with elements $E_1,\dots,E_k$ between end mirrors $M_1$ and $M_2$ is unfolded as
+\[
+  M_{\text{rt}} = M_1\;\bar E_1\cdots\bar E_k\;M_2\;E_k\cdots E_1 ,
+\]
+where $\bar E$ is the element traversed backwards (a thick lens with $R_1\leftrightarrow -R_2$, an interface back to the index before it).
+A ring cavity is one loop. The mode reproduces itself, $q = (Aq+B)/(Cq+D)$, which has a confined solution only if
+\[
+  \boxed{\,|m| < 1,\qquad m = \tfrac12(A+D)\,}
+\]
+and then (Siegman~\cite{Siegman}, ch.~21)
+\[
+  \frac{1}{q} = \frac{D-A}{2B} - \jj\,\frac{\sqrt{1-m^2}}{|B|},
+\]
+the root with $\operatorname{Im}(1/q)<0$. With a fold mirror or a Brewster plate, $m_t \ne m_s$ and the two planes are tested separately.
+The round-trip Gouy phase $\psi_{\text{rt}}$ (summed along the path) satisfies $\cos(\psi_{\text{rt}}) = m$ for the mode (up to the branch).
+
+\subsection{Two-mirror cavity}
+Mirrors $R_1$, $R_2$ a distance $L$ apart in index $n$, $g_i = 1 - L/R_i$ (Siegman~\cite{Siegman}, ch.~19; Kogelnik \& Li~\cite{KL}).
+For $m = 2g_1g_2-1$ the condition is $0 < g_1g_2 < 1$; $g_1g_2 = 0$ and $1$ are the edges. With $k_L = \lambda L/(\pi n)$:
+\[
+  w_0^2 = k_L\,\frac{\sqrt{g_1g_2(1-g_1g_2)}}{|g_1+g_2-2g_1g_2|},\qquad
+  z_1 = \frac{g_2(1-g_1)\,L}{g_1+g_2-2g_1g_2},\qquad
+\]
+\[
+  w_{1}^2 = k_L\sqrt{\frac{g_2}{g_1(1-g_1g_2)}},\quad w_{2}^2 = k_L\sqrt{\frac{g_1}{g_2(1-g_1g_2)}},
+\]
+$z_1$ being the distance of the waist from mirror~1. Round-trip Gouy phase:
+\[
+  \psi_{\text{rt}} = 2\arccos\bigl(\pm\sqrt{g_1g_2}\bigr)\quad(\text{sign of } g_1).
+\]
+Special cases: symmetric confocal ($R=L$, $g_1=g_2=0$, where $M_{\text{rt}}=-\mathbb{I}$ and the mode is taken as the limit):
+$w_0^2 = \lambda L/(2\pi n)$ at the centre, $w_{1,2}^2 = \lambda L/(\pi n)$; symmetric: $w_0^2 = (\lambda/2\pi)\sqrt{L(2R-L)}$; hemispherical (flat $+R$):
+waist on the flat mirror, $w_0^2 = (\lambda/\pi)\sqrt{L(R-L)}$.
+
+\subsection{Frequencies}
+With round-trip optical path $\ell_{\text{rt}} = \sum n_i d_i$ ($2nL$ for a linear two-mirror cavity),
+\[
+  \mathrm{FSR} = \frac{c}{\ell_{\text{rt}}},\qquad
+  \nu_{q,m,n} = \mathrm{FSR}\Bigl[q + \frac{(m+\tfrac12)\psi_t + (n+\tfrac12)\psi_s}{2\pi}\Bigr],\qquad
+  \Delta\nu_T = \frac{\psi_{\text{rt}}}{2\pi}\,\mathrm{FSR}.
+\]
+For a two-mirror cavity $\Delta\nu_T/\mathrm{FSR} = \arccos(\pm\sqrt{g_1g_2})/\pi$; confocal gives $\tfrac12$, so the odd and even
+transverse orders fall on top of each other or half-way between the axial modes. The page lists $\mathrm{TEM}_{mn}$ with
+$f = (m\psi_t + n\psi_s)/2\pi$ (in FSR) and flags those close to a $\mathrm{TEM}_{00}$ resonance ($f$ near an integer; the
+criterion is in the next subsection): these are the near-degenerate modes that make a cavity hard to lock or mode-match.
+$c = 299\,792\,458$~m/s (exact, SI).
+
+\subsection{Mirrors, losses, linewidth and coupling}\label{sec:line}
+$\mathcal{R}_1$, $\mathcal{R}_2$ are the \emph{power} reflectivities $|r_i|^2$ of the input mirror and of the second (output) mirror, both
+lossless ($\mathcal{T}_i = 1-\mathcal{R}_i$); $R$ without calligraphy stays a radius of curvature. $\Lambda$ is the fraction of the
+circulating power lost per round trip anywhere else (other mirrors, plates, scattering, absorption, clipping). In a folded or ring cavity
+every mirror other than these two counts as perfect unless its leakage is put into $\Lambda$. Independent losses $l_i$ per round trip
+multiply, $1-\Lambda = \prod_i(1-l_i)$. A further mirror of power reflectivity $\mathcal{R}_f$ keeps $\mathcal{R}_f^2$ of the power per
+round trip of a standing-wave cavity, where it is met twice ($l = 1-\mathcal{R}_f^2$), and $\mathcal{R}_f$ in a ring ($l = 1-\mathcal{R}_f$);
+adding $2(1-\mathcal{R}_f)$ or $(1-\mathcal{R}_f)$ is correct only for small leakage.
+The round-trip survival of the field and of the power are
+\[
+  g = \sqrt{\mathcal{R}_1\mathcal{R}_2(1-\Lambda)},\qquad g^2 = \mathcal{R}_1\mathcal{R}_2(1-\Lambda).
+\]
+With the round-trip phase $\varphi = 2\pi x$, $x = (\nu-\nu_q)/\mathrm{FSR}$, the circulating field just inside mirror~1 is the sum of the
+round trips,
+\[
+  \frac{E_{\text{circ}}}{E_{\text{in}}} = t_1\sum_{k\ge0}\bigl(g\,\e^{-\jj\varphi}\bigr)^k = \frac{t_1}{1-g\,\e^{-\jj\varphi}},\qquad
+  D(x) = \bigl|1-g\,\e^{-\jj\varphi}\bigr|^2 = (1-g)^2 + 4g\sin^2\pi x .
+\]
+The reflected field is $-r_1 + t_1^2 h\,\e^{-\jj\varphi}/(1-g\,\e^{-\jj\varphi}) = (h\,\e^{-\jj\varphi}-r_1)/(1-g\,\e^{-\jj\varphi})$, where
+$r_1 = \sqrt{\mathcal{R}_1}$ and $h = \sqrt{\mathcal{R}_2(1-\Lambda)}$ (so $g = r_1h$). For the transmission the position of the loss
+matters; half of it (in power, a factor $\sqrt{1-\Lambda}$) is placed between mirrors 1 and 2. This is exact for a standing-wave cavity
+whose loss sits between the mirrors and is met once on each pass; in a ring it is an assumption, since the transmission depends on where
+the losses sit relative to the two couplers. All relative to the input power:
+\begin{keybox}
+\vspace{-6pt}
+\[
+  \frac{P_{\text{circ}}}{P_{\text{in}}} = \frac{\mathcal{T}_1}{D},\qquad
+  \mathsf{T} = \frac{\mathcal{T}_1\mathcal{T}_2\sqrt{1-\Lambda}}{D},\qquad
+  \mathsf{R} = \frac{(r_1-h)^2 + 4g\sin^2\pi x}{D}.
+\]
+\end{keybox}
+On resonance $D = (1-g)^2$: power build-up $\mathcal{T}_1/(1-g)^2$, reflection $(r_1-h)^2/(1-g)^2$. The power lost inside is
+$P_{\text{circ}}\,(1-\sqrt{1-\Lambda})(1+\sqrt{1-\Lambda}\,\mathcal{R}_2)$, and $\mathsf{T}+\mathsf{R}$ plus this loss equals 1 at every
+detuning (one of the checks).
+
+\textbf{Coupling.} The reflection on resonance vanishes at \emph{critical} coupling, $r_1 = h$, i.e.\
+$\mathcal{R}_1 = \mathcal{R}_2(1-\Lambda)$: the input mirror transmits as much as everything else loses. The cavity is
+\emph{under-coupled} for $\mathcal{R}_1 > \mathcal{R}_2(1-\Lambda)$ and \emph{over-coupled} for $\mathcal{R}_1 < \mathcal{R}_2(1-\Lambda)$.
+The page calls it critical when $|r_1-h| \le 10^{-6}(1-g)$, a test relative to the linewidth scale. For $g = 0$ there is no resonator and
+none of these terms applies.
+
+\textbf{Linewidth and finesse.} Half of the peak is reached when $4g\sin^2\pi x = (1-g)^2$, so the full width at half maximum and the
+finesse $F = \mathrm{FSR}/\delta\nu$ are
+\[
+  \boxed{\,\delta\nu = \frac{2\,\mathrm{FSR}}{\pi}\arcsin\frac{1-g}{2\sqrt g},\qquad F = \frac{\pi}{2\arcsin\bigl[(1-g)/(2\sqrt g)\bigr]}\,}
+\]
+(Ismail et al.~\cite{Ismail}). A half maximum exists only if the argument is at most 1, $g \ge 3-2\sqrt2 \approx 0.1716$ (for
+$\mathcal{R}_1=\mathcal{R}_2$ without loss, 17.2\,\%, where $F = 1$); below that the width is undefined. Two other forms are in use:
+the small-angle approximation of the textbooks (Siegman~\cite{Siegman}; Saleh \& Teich~\cite{ST}), $F \approx \pi\sqrt g/(1-g)$, and the
+Lorentzian finesse that follows from the photon (stored-energy) lifetime,
+\[
+  \tau = \frac{t_{\text{rt}}}{-\ln g^2},\quad t_{\text{rt}} = \frac{1}{\mathrm{FSR}},\qquad
+  \delta\nu_L = \frac{1}{2\pi\tau},\qquad F_L = \frac{\mathrm{FSR}}{\delta\nu_L} = \frac{\pi}{-\ln g}.
+\]
+The Airy curve $P_{\text{circ}}(x)$ is exactly a sum of Lorentzians of width $\delta\nu_L$, one at every axial resonance, multiplied by
+$\mathcal{T}_1/(1-g^2)$:
+\[
+  \sum_{k=-\infty}^{\infty}\frac{1}{\pi}\,\frac{b}{(x-k)^2+b^2} = \frac{1-g^2}{D(x)},\qquad b = \frac{-\ln g}{2\pi}.
+\]
+\begin{center}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+$g$ & exact $F$ & $\pi\sqrt g/(1-g)$ & $\pi/(-\ln g)$\\
+\midrule
+0.99 & 312.58 & 312.58 & 312.59\\
+0.9 & 29.79 & 29.80 & 29.82\\
+0.5 & 4.35 & 4.44 & 4.53\\
+0.25 & 1.85 & 2.09 & 2.27\\
+\bottomrule
+\end{tabular}
+\end{center}
+The quality factor is $Q = \nu/\delta\nu$ with $\nu = c/\lambda$; the lifetime definition $Q_\tau = 2\pi\nu\tau = \nu/\delta\nu_L$ agrees
+at high finesse. Laser threshold needs a round-trip power gain $1/g^2$. With $\gamma$ the power gain coefficient of the laser medium
+(power grows as $\e^{\gamma z}$) and $l_g$ its length, the threshold value is given by $2\gamma_{\text{th}}l_g = -\ln g^2$ for a medium
+passed twice in a standing-wave cavity and $\gamma_{\text{th}}l_g = -\ln g^2$ for one pass per round trip in a ring.
+
+\textbf{Degeneracy criterion.} A transverse mode is flagged when its offset from the nearest $\mathrm{TEM}_{00}$ resonance is smaller
+than one linewidth, $|f - \operatorname{round}(f)| < 1/F$ (exact $F$). A fixed fraction of the FSR is used instead if the user chooses it
+(also kept for projects saved before this criterion existed) or if there is no finite width. For $1 \le F < 2$ one linewidth exceeds
+half the FSR, so every mode would satisfy the condition whatever the geometry: the page then says that the lines overlap everywhere and
+singles out none. The spectrum on the page draws each mode with
+the Airy shape $D(0)/D(x)$; the heights only mark the order, since the excitation depends on the mode matching. These numbers are for one
+spatial mode with a matched input and no dispersion, and give every transverse mode the same loss (no aperture).
+
+\subsection{Folded cavities}
+In a cavity folded by a curved mirror at angle $\vartheta$ the two planes see $f_t = \tfrac12R\cos\vartheta$ and $f_s = R/(2\cos\vartheta)$,
+so for a flat--lens--flat equivalent with arms $L_1$, $L_2$: $m = 2g_1g_2-1$, $g_1 = 1-L_2/f$, $g_2 = 1-L_1/f$, with $f = f_t$ or $f_s$.
+The stability ranges of the two planes are shifted against each other; a Brewster plate (Section~2) can shift them back.
+
+\subsection{Stability scan}\label{sec:scan}
+One quantity $x$ of the cavity (a length, a radius, a focal length, one angle of incidence or all fold angles together) is varied and
+$m_t(x)$, $m_s(x)$ follow from the round-trip matrices; a plane is stable where $|m(x)| < 1$. The edges are found exactly rather than
+by sampling: every element matrix is affine in a variable $u$ of the swept quantity ($u = x$ for a length, $u = 1/x$ for a radius or a
+focal length, and for angles of incidence $u = 1/\cos\vartheta$ in the tangential and $\cos\vartheta$ in the sagittal plane), so $m(u)$ is
+a polynomial whose degree is the number of times the swept elements are met in a round trip. The roots of $m = \pm1$ are isolated between
+the roots of $m'$, those between the roots of $m''$ and so on, and bisected, so that a narrow window or a long range does not hide a stable
+zone (down to the rounding limit below). A root with stable ranges on both sides is a point where $|m|$ only \emph{touches} 1 (the symmetric cavity at
+$L = R$, $m = -1$); values of $|m| \mp 1$ below $10^{-10}$ at an extremum count as touching. The one quantity without such a form, the
+angle of a tilted plate (not offered on the page), is sampled instead, total internal reflection counting as unstable.
+Two textbook cases serve as checks:
+\begin{keybox}
+Two mirrors \pars{(concave, $R_1 < R_2$)}: stable for $0 < L < R_1$ and for $R_2 < L < R_1 + R_2$ \cite{KL}. While $x$ runs, the point
+$(g_1, g_2)$ draws a path on the stability diagram (a straight line from $(1,1)$ when $x = L$, an axis-parallel line when $x$ is a radius).\\[4pt]
+Z fold with flat end mirrors at distances $f < L_1 < L_2$ from two lenses (the folds, focal length $f$) that are $2f + \delta$ apart: with
+$\delta_i = f^2/(L_i - f)$, so that $\delta_2 < \delta_1$, stable for
+\[ 0 < \delta < \delta_2 \quad\text{and}\quad \delta_1 < \delta < \delta_1 + \delta_2. \]
+\end{keybox}
+At the inner edge $\delta = 0$ the curved-mirror spacing (a plate counted with its effective length) equals $f_1 + f_2$ in the plane
+considered: $d_{\text{gaps}} + d_t = R\cos\vartheta$ and $d_{\text{gaps}} + d_s = R/\cos\vartheta$ for equal radii and angles. The two
+edges coincide at the compensation angle.
+
+\subsection{Mirror tilt and the resonator axis}\label{sec:tilt}
+\pars{Siegman \cite{Siegman}, §15.4; the sensitivity of resonators to misalignment: Hauck, Kortz and Weber \cite{HKW}.}
+A tilted mirror adds $F = 2\alpha$ to the unfolded ray in the plane of incidence, $F = 2\alpha\cos\vartheta$ out of it (Section~3).
+\textbf{Sign:} $+\alpha$ turns a mirror so that the beam it reflects (onwards from M1 towards M2 or round the ring; for M2 the beam returning to M1) leaves towards
+$+x$, the unfolded transverse coordinate, which is carried through the folds. A fold mirror of a standing-wave cavity is met twice and
+kicks both times with the same sign, so that the axis retraces itself. The resonator's own axis is the ray that repeats after a round
+trip with augmented matrix $\begin{pmatrix} M & E\\ 0 & 1\end{pmatrix}$:
+\begin{keybox}
+\[ \vec v = p\,(M\vec v + \vec E) \;\Rightarrow\; \vec v = (I - pM)^{-1}p\,\vec E, \qquad \det(I - pM) = 2 - p\,(A + D) = 2\,(1 - pm). \]
+$p = +1$, except in the plane of a ring with an \emph{odd} number of mirrors, where one round trip mirrors the beam left--right
+($x \to -x$): $p = -1$. The axis therefore runs away at $m \to +1$ (odd ring, in plane: $m \to -1$). At the other edge it stays finite,
+but a spot may shrink to zero, so the ratio shift/spot still diverges.
+\end{keybox}
+The page shows, for a tilt of $1$~mrad of each mirror, the shift $x_k$ and the slope of the axis at every mirror, $|x_k|/w_k$ (with $w_k$
+the spot radius of the mode in that plane), and their largest value. For two mirrors, with $g_i = 1 - L/R_i$:
+\begin{keybox}
+\[ \Delta x_1 = \frac{g_2 L\,\alpha_1 + L\,\alpha_2}{1 - g_1g_2},\qquad \Delta x_2 = \frac{L\,\alpha_1 + g_1 L\,\alpha_2}{1 - g_1g_2},
+\qquad \theta = \frac{\Delta x_2 - \Delta x_1}{L} = \frac{(1 - g_2)\,\alpha_1 - (1 - g_1)\,\alpha_2}{1 - g_1g_2}. \]
+\end{keybox}
+This is the line through the two centres of curvature, which a tilt $\alpha_i$ moves by $R_i\alpha_i$. A three-mirror ring with one curved
+mirror (perimeter $P$, in-plane focal length $f_t$) gives at that mirror $x = R\,\alpha$ out of plane and
+$x = -2\alpha/(4/P - 1/f_t)$ in plane (the sign refers to the first pass from the reference plane).
+
+\emph{Not modelled:} tilted lenses or plates, shifted mirrors, apertures, the change of the angle of incidence and of the mode shape
+(second order), and the loss caused by the shift.
+
+% =====================================================================
+\section{Mode matching}
+
+\paragraph{Overlap of two Gaussian beams.} Two fundamental modes on the same axis, both described at the same plane, couple a power fraction
+equal to the squared overlap of their normalised fields. Per transverse axis (fields $\propto\exp(-\jj k x^2/2q)$):
+\[
+  \eta_1 = \frac{2}{\sqrt{\bigl(\tfrac{w_1}{w_2}+\tfrac{w_2}{w_1}\bigr)^2 + \bigl(\tfrac{\pi n w_1w_2}{\lambda}\bigr)^2\bigl(\tfrac{1}{R_1}-\tfrac{1}{R_2}\bigr)^2}},
+  \qquad \eta = \eta_1^{(t)}\,\eta_1^{(s)},
+\]
+so a round pair gives $\eta = 4/[(w_1/w_2+w_2/w_1)^2 + (\pi n w_1w_2/\lambda)^2(1/R_1-1/R_2)^2]$ (Kogelnik~\cite{KL}). Checks: $w_2 = 2w_1$
+gives $0.64$; equal waists a distance $\Delta z$ apart give $1/[1+(\Delta z/2z_R)^2]$. $\eta$ does not depend on the plane where it is
+evaluated (both beams propagate through the same system).
+
+\paragraph{One-lens match (Kogelnik \& Li~\cite{KL}).} A thin lens $f$ turns a waist $w_1$ into a waist $w_2$ when
+\[
+  d_1 = f \pm \frac{w_1}{w_2}\sqrt{f^2-f_0^2},\qquad d_2 = f \pm \frac{w_2}{w_1}\sqrt{f^2-f_0^2},\qquad f_0 = \frac{\pi n w_1 w_2}{\lambda},
+\]
+($d_1$: waist~1 to lens, $d_2$: lens to waist~2, same sign in both), which needs $|f|\ge f_0$. For a fixed total distance $D = d_1+d_2$,
+with $r = w_1/w_2+w_2/w_1$ and $s = (D-2f)/r$, $f$ solves the quadratic
+\[
+  (r^2-4)\,f^2 + 4Df - (D^2 + r^2 f_0^2) = 0,
+\]
+(one root when $w_1 = w_2$: $f = (D^2+4f_0^2)/4D$); roots with $|f|<f_0$ are discarded. Usually one root is a converging and one a
+diverging lens. The page also searches stock focal lengths for one- and two-lens solutions numerically (Nelder--Mead on $\eta$); that
+search is not part of this reference. Target modes: the cavity mode at the input mirror, in air ($q/n$ across a flat surface), optionally
+through the mirror substrate, which acts as a thin lens $f = -R/(n_{\text{sub}}-1)$; or a fiber mode, a waist $w = \mathrm{MFD}/2$ at the facet.
+
+% =====================================================================
+\section{Fiber coupling}
+The incoming beam (parameter $q_1$, offset $d$ and tilt $\theta$ at the fiber face) is coupled into the fiber mode (waist $w_2$ at the face,
+$q_2 = \jj\pi n w_2^2/\lambda$). Per axis, with $u_i(x) \propto \exp(-a_i x^2)$, $a_i = \jj k/(2q_i)$, $\operatorname{Re}a_i = 1/w_i^2$, the
+Gaussian integral $\int\exp(-\mathcal{A}x^2+\mathcal{B}x)\,\dd x = \sqrt{\pi/\mathcal{A}}\,\exp(\mathcal{B}^2/4\mathcal{A})$ gives
+\[
+  \eta_{1\mathrm{D}} = \frac{\bigl|\int u_1(x-d)\,\e^{-\jj k\theta x}\,u_2^*(x)\,\dd x\bigr|^2}{\int|u_1|^2\int|u_2|^2}
+  = \frac{2\sqrt{\operatorname{Re}a_1\operatorname{Re}a_2}}{|\mathcal{A}|}
+  \exp\Bigl\{2\operatorname{Re}\Bigl[\frac{(2a_1d-\jj k\theta)^2}{4\mathcal{A}} - a_1d^2\Bigr]\Bigr\},\quad \mathcal{A} = a_1 + a_2^*,
+\]
+and $\eta = \eta_x\,\eta_y$. Its limits are those of Joyce \& DeLoach~\cite{JD} and Saleh \& Teich~\cite{ST}:
+
+\begin{keybox}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.30\linewidth}X@{}}
+Waists only & $\eta_0 = \Bigl(\dfrac{2w_1w_2}{w_1^2+w_2^2}\Bigr)^2$ (two axes)\\
+Offset $d$ & $\eta_0\,\exp\!\bigl(-2d^2/(w_1^2+w_2^2)\bigr)$; equal waists $\exp(-d^2/w^2)$\\
+Tilt $\theta$ & $\eta_0\,\exp\!\bigl(-2(\pi n w_1w_2\theta/\lambda)^2/(w_1^2+w_2^2)\bigr)$; equal waists $\exp\bigl(-(\theta/\theta_0)^2\bigr)$, $\theta_0 = \lambda/(\pi n w)$\\
+Waist a distance $z$ before the face & $4\big/\bigl[(w_1/w_2+w_2/w_1)^2 + (\lambda z/\pi n w_1w_2)^2\bigr]$; equal waists $4/[4+(\lambda z/\pi n w^2)^2]$\\
+1 dB lateral tolerance (equal waists) & $|d| \le w\sqrt{0.1\ln 10} = 0.480\,w$\\
+Trade-off & $(1/\e\text{ offset width})\times(1/\e\text{ tilt width})\times\sqrt{\eta_0} = \lambda/(\pi n)$ for any $w_1$, $w_2$\\
+\end{tabularx}
+\end{keybox}
+The last line is the alignment trade-off of~\cite{JD}: a larger spot is easier to place but harder to point.
+
+% =====================================================================
+\section{Cavity misalignment: power in the Hermite--Gaussian modes}
+A beam with the cavity's own waist $w_0$ but offset by $a_0$ and tilted by $\alpha_0$ at the waist plane is, per axis, a coherent state of
+the Hermite--Gaussian ladder (mapping $u_n$ to harmonic-oscillator states with $\xi = \sqrt2\,x/w_0$):
+\[
+  u_{00}(x-a_0)\,\e^{\jj k\alpha_0 x} = \sum_n c_n\,u_n(x),\qquad
+  |c_n|^2 = \e^{-|\beta|^2}\frac{|\beta|^{2n}}{n!},\qquad \beta = \frac{a_0}{w_0} + \jj\,\frac{\alpha_0}{\theta_0},\quad \theta_0 = \frac{\lambda}{\pi w_0}.
+\]
+Offsets and tilts add in quadrature; the power in $\mathrm{TEM}_{mn}$ is $P_m^{(x)}P_n^{(y)}$, and
+\[
+  P_{00} = \exp\!\Bigl[-\Bigl(\frac{a_x}{w_0}\Bigr)^2 - \Bigl(\frac{\alpha_x}{\theta_0}\Bigr)^2 - \Bigl(\frac{a_y}{w_0}\Bigr)^2 - \Bigl(\frac{\alpha_y}{\theta_0}\Bigr)^2\Bigr],
+  \qquad P_{10} \approx \Bigl(\frac{a_x}{w_0}\Bigr)^2 + \Bigl(\frac{\alpha_x}{\theta_0}\Bigr)^2\ \text{(small)},
+\]
+the small-misalignment result of Anderson~\cite{Anderson}. An offset measured at a plane $z$ after the waist is taken back to it as
+$a_0 = a - z\alpha$. For equal waists $P_{00}$ equals the fiber coupling efficiency of Section~6 (two derivations, same number).
+The normalised modes are $u_n(x) = (2/\pi)^{1/4}(2^n n!\,w_0)^{-1/2}\,H_n(\sqrt2 x/w_0)\,\e^{-x^2/w_0^2}$.
+
+% =====================================================================
+\section{Alignment correction}
+
+\subsection{The table and the beam path}
+Optics sit at positions $\mathbf{p}_i = (X_i, Y_i)$ in mm in the plane of the table (seen from above), listed in the order the beam meets them,
+starting with the laser. All folds lie in this plane: periscopes and other out-of-plane folds are not modelled. The beam runs along straight
+\emph{legs} from the laser to the first mirror, from mirror to mirror, and from the last mirror to the last optic listed. With unit vectors
+$\hat{\mathbf{d}}_{\text{in}}$, $\hat{\mathbf{d}}_{\text{out}}$ along the legs meeting at a mirror, the reflection law
+$\hat{\mathbf{d}}_{\text{out}} = \hat{\mathbf{d}}_{\text{in}} - 2(\hat{\mathbf{d}}_{\text{in}}\!\cdot\hat{\mathbf{n}})\hat{\mathbf{n}}$ gives its normal and angle of incidence,
+\[
+  \hat{\mathbf{n}} = \frac{\hat{\mathbf{d}}_{\text{out}} - \hat{\mathbf{d}}_{\text{in}}}{|\hat{\mathbf{d}}_{\text{out}} - \hat{\mathbf{d}}_{\text{in}}|},\qquad
+  \cos\vartheta = \tfrac12\,|\hat{\mathbf{d}}_{\text{out}} - \hat{\mathbf{d}}_{\text{in}}|.
+\]
+A lens, iris, camera or passive box (no optical power) sits on a leg at the distance $(\mathbf{p}_i - \mathbf{p}_{\text{start}})\cdot\hat{\mathbf{d}}$ from the
+start of the leg; its perpendicular distance from the leg is reported when it exceeds 2~mm (the model then treats it as centred on the beam).
+
+\subsection{Coordinates, folds and knob signs}
+On every leg $x$ points to the right looking downstream ($\hat{\mathbf{d}}\times\hat{\mathbf{z}}$) and $y$ up. A mirror whose normal lies in the table plane
+maps $\hat{\mathbf{d}}_{\text{in}}\times\hat{\mathbf{z}}$ to $-\hat{\mathbf{d}}_{\text{out}}\times\hat{\mathbf{z}}$: \emph{every fold turns $(x,\theta_x)$ into $-(x,\theta_x)$ and leaves $y$ alone}.
+A knob turned by $t$ turns tilts its mount by
+\[
+  \alpha = \sigma\,\frac{p}{\ell}\,t\qquad (p\text{: screw pitch per turn, } \ell\text{: lever arm from the pivot, } \sigma=\pm1),
+\]
+e.g.\ $p = 0.254$~mm (100 threads per inch) on $\ell = 32$~mm gives $7.94$~mrad per turn. A turn $t>0$ is \emph{clockwise seen from behind
+the mount, looking at the knobs}. Meaning of $\sigma=+1$:
+\begin{itemize}
+  \item horizontal knob ($\sigma_h$): the mirror turns counter-clockwise seen from above. A reflected ray turns by twice the mirror's angle,
+        also counter-clockwise, which on the outgoing leg is a slope of $-2\alpha_h$ in $x$;
+  \item vertical knob ($\sigma_v$): the mirror face tips upwards, a slope of $+2\alpha_v\cos\vartheta$ in $y$ (Section~3).
+\end{itemize}
+
+\subsection{Which corner holds the pivot}
+A two-adjuster kinematic mount tilts its front plate about a ball in one corner, with one adjuster a quarter turn to each side of
+it~\cite{LFW,WikiMount}: one level with the pivot (it turns the plate about the vertical line through the pivot: the horizontal knob H) and
+one above or below it (the vertical knob V). Mounts are offered in both hands (Thorlabs lists its KM100 for right- or left-handed adjuster
+orientation; Newport's 9819 mount converts from right- to left-handed~\cite{TL,NP}), so the corner is a setting.
+
+Let $\hat{\mathbf{n}}$ be the face normal (horizontal). Behind the mount one looks along $+\hat{\mathbf{n}}$, so the viewer's right is
+$\hat{\mathbf{r}} = \hat{\mathbf{n}}\times\hat{\mathbf{z}}$. Put the pivot at the origin, in the corner $u = \mp1$ (left, right), $w = \pm1$
+(upper, lower); the H adjuster is then at $-2au\,\hat{\mathbf{r}}$ and the V adjuster at $-2aw\,\hat{\mathbf{z}}$ from it, a lever arm
+$\ell = 2a$ each. A right-hand screw turned clockwise pushes its tip, and the front plate there, by $\delta>0$ along $+\hat{\mathbf{n}}$,
+while the other two contacts stay. A small rotation $\boldsymbol{\omega}$ moves a point $\mathbf{q}$ by $\boldsymbol{\omega}\times\mathbf{q}$:
+\begin{align*}
+  \text{H:}\quad & \boldsymbol{\omega} = \omega\hat{\mathbf{z}}, & \omega\,\hat{\mathbf{z}}\times(-\ell u\,\hat{\mathbf{r}}) &= -\omega\ell u\,\hat{\mathbf{n}} = \delta\hat{\mathbf{n}}
+     & &\Rightarrow\quad \omega = -u\,\delta/\ell,\\
+  \text{V:}\quad & \boldsymbol{\omega} = \omega\hat{\mathbf{r}}, & \omega\,\hat{\mathbf{r}}\times(-\ell w\,\hat{\mathbf{z}}) &= \omega\ell w\,\hat{\mathbf{n}} = \delta\hat{\mathbf{n}}
+     & &\Rightarrow\quad \omega = w\,\delta/\ell,\quad \Delta\hat{\mathbf{n}} = \boldsymbol{\omega}\times\hat{\mathbf{n}} = \omega\hat{\mathbf{z}},
+\end{align*}
+using $\hat{\mathbf{z}}\times\hat{\mathbf{r}} = \hat{\mathbf{n}}$, $\hat{\mathbf{r}}\times\hat{\mathbf{z}} = -\hat{\mathbf{n}}$ and
+$\hat{\mathbf{r}}\times\hat{\mathbf{n}} = \hat{\mathbf{z}}$. Hence
+\[
+  \boxed{\,\sigma_h = -u,\qquad \sigma_v = w\,}
+\]
+\begin{center}
+\begin{tabular}{lcc}
+pivot corner (seen from behind) & $\sigma_h$ & $\sigma_v$\\ \hline
+upper left & $+1$ & $+1$\\
+upper right & $-1$ & $+1$\\
+lower left & $+1$ & $-1$\\
+lower right & $-1$ & $-1$\\
+\end{tabular}
+\end{center}
+The four corners and the four sign pairs correspond one to one, so projects keep storing only $\sigma_h$, $\sigma_v$. A mount installed
+upside down has the diagonally opposite corner; a mount on its side is covered by the definition of H and V (H is whichever knob is level with
+the pivot). A left-hand thread, a differential or a pulling adjuster reverses one $\sigma$ (``reversed'' on the page). Mounts that are not of
+this corner type are described by choosing the signs directly with these boxes; a measured calibration needs none of this.
+
+\paragraph{Checking a mount.} Turn one knob by $+\tfrac14$ turn and note the direction the spot moves at one plane. The expected direction is
+the sign of the corresponding element of $R$ (below), which already contains every fold between the mirror and the plane and any inversion
+by a lens. If the observed direction is opposite, that $\sigma$ is reversed. A knob so checked keeps its $\sigma$ when another pivot corner
+is chosen.
+
+$R$ tilts a mirror about the beam spot, but a corner pivot lies $\ell/2$ to the side of it. Turning H by a tilt $\alpha$ therefore also moves
+the mirror along its normal by $\alpha\ell/2$, which shifts the reflected beam sideways by $2(\alpha\ell/2)\sin\vartheta$. With $A$, $B$ the
+elements of the ray matrix from the mirror to the plane, the spot moves by the angular term $2\alpha B$ plus or minus the shift term
+$A\,\alpha\ell\sin\vartheta$. Near an image of the mirror $B\to0$: the shift decides the direction and the layout sign is meaningless. Hence
+\[
+  \text{use a plane only if}\quad |2\alpha B| > 0.02~\text{mm}\quad\text{and, for H,}\quad q = \frac{|2\alpha B|}{|A|\,\alpha\,\ell\sin\vartheta} \ge 3 .
+\]
+For H the plane with the larger $q$ is taken. For V the same translation is along $x$ and does not disturb the up-or-down reading; plane~A is
+used unless the knob hardly moves the spot there. If no plane qualifies the check is refused: move a target, or calibrate (a measured
+response needs no signs). The rule assumes a beam centred on the mirror and a pivot $\ell/2$ from it in each direction.
+
+\subsection{The ray through the whole table}
+Per axis the ray $(x,\theta,1)^{\T}$ goes through free space $\mathcal{P}(d)$, lenses $\mathcal{L}(f)$ and the mirrors
+\[
+  \mathcal{M}^{(x)} = \begin{pmatrix}-1 & 0 & 0\\ 0 & -1 & -2\alpha_h\\ 0 & 0 & 1\end{pmatrix},\qquad
+  \mathcal{M}^{(y)} = \begin{pmatrix}1 & 0 & 0\\ 0 & 1 & 2\alpha_v\cos\vartheta\\ 0 & 0 & 1\end{pmatrix},
+\]
+with $\alpha = 0$ for every mirror that is not being turned. The element $S_{13}$ of the product up to a target is the spot displacement there.
+By linearity, with $B_{j\to T}$ the $B$ element of the $2\times2$ system from mirror $j$ to target $T$ (lenses included, folds left out) and
+$N_{jT}$ the number of mirrors strictly between them,
+\[
+  \boxed{\,x_T = \sum_j (-1)^{N_{jT}}\,(-2\alpha_{h,j})\,B_{j\to T},\qquad y_T = \sum_j 2\alpha_{v,j}\cos\vartheta_j\,B_{j\to T}\,}.
+\]
+A mirror behind a target does not move its spot. Without lenses $B$ is the path length. A camera one focal length behind a lens has
+$B = f$ for every mirror before the lens (when no other optic with power is between them): it sees only the beam's angle (the far field).
+
+\subsection{Sections and the two-mirror special case}
+A long beam line is aligned section by section: each \emph{section} has two steering mirrors and two targets A and B after them, hence four
+knobs and four measured numbers; $R$ is $4\times4$. Sections are corrected in order, upstream first, because their knobs move everything
+downstream. For mirror~1 $\to d_{12}\to$ mirror~2 $\to d_{2A}\to$ plane~A $\to d_{AB}\to$ plane~B, with senses chosen so that both horizontal
+knobs move the spots towards $+x$. In the table convention that needs $\sigma=+1$ for mirror~1 and $-1$ for mirror~2, i.e.\ a mirror-image
+mount: mirror~2's reflection flips what mirror~1 does, so two \emph{identical} mounts move the spots in opposite directions (new tables
+take $\sigma=+1$ for both, which reverses the sign of the $\alpha_2$ terms in $x$;
+$\alpha_i$ below is $p_i t/\ell_i$),
+\[
+  x_A = 2\alpha_1(d_{12}+d_{2A}) + 2\alpha_2\,d_{2A},\qquad x_B = 2\alpha_1(d_{12}+d_{2A}+d_{AB}) + 2\alpha_2(d_{2A}+d_{AB}),
+\]
+and the same for $y$ with $\alpha_i\cos\vartheta_i$. Projects saved with typed distances and angles are converted to a table with
+$\sigma=-1$ for mirror~2's horizontal knob (shown as pivot upper right), so their numbers are unchanged; the mount check or a calibration
+shows which sense the real mount has.
+
+\paragraph{Pivot.} The model assumes that every mount pivots at the beam spot on the mirror. A pivot beside or behind the spot also moves the
+mirror surface when a knob turns, which shifts the beam by an amount of order (pivot offset)/(distance to the target) relative to the angular
+term --- often 10--15\,\% for the horizontal knob on short legs --- and couples the vertical knob into $x$. A measured calibration contains
+both.
+
+\paragraph{Independent check.} Both the page and the Python library are tested against a three-dimensional vector ray trace that uses only
+the positions: each mirror normal $\hat{\mathbf{n}}$ is rotated about the vertical by $\alpha_h$ and tipped by $\alpha_v$, the ray is
+intersected with the mirror plane and reflected by $\hat{\mathbf{r}}' = \hat{\mathbf{r}} - 2(\hat{\mathbf{r}}\cdot\hat{\mathbf{n}})\hat{\mathbf{n}}$, thin lenses change the paraxial slope by $-\boldsymbol{\rho}/f$,
+and $R$ follows from central differences. On random tables with 3--7 mirrors and lenses the relative difference stays below $10^{-8}$.
+
+\paragraph{The beam drawn on the board.} Only the spots are measured. The page draws the beam that explains the measured $x$ offsets at A and
+B if the error enters at the section's two steering mirrors (the $2\times2$ $x$ block solved for their horizontal turns), with the sideways
+offsets multiplied by the factor stated under the board.
+
+\subsection{Response matrix and least squares}
+The spots $\mathbf{s} = (x_A, y_A, x_B, y_B)^{\T}$ respond linearly to the knob turns $\mathbf{t}$: $\Delta\mathbf{s} = R\,\mathbf{t}$, with $R$ in mm
+per turn. $R$ is either predicted from the table above or \emph{measured}: column $j$ is $(\mathbf{s}_{\text{after}} - \mathbf{s}_{\text{before}})/\Delta t_j$
+for a test turn of knob~$j$. To return to a reference, the offset $\mathbf{o} = \mathbf{s} - \mathbf{s}_{\text{ref}}$ is cancelled in the least-squares sense:
+\[
+  \min_{\mathbf{t}}\,\|R\mathbf{t} + \mathbf{o}\| \quad\Longrightarrow\quad \boxed{\,\mathbf{t} = -R^{+}\mathbf{o}\,},\qquad
+  R = U\Sigma V^{\T},\quad R^{+} = V\Sigma^{+}U^{\T},
+\]
+with $\Sigma^{+}$ holding $1/\sigma_i$ for every singular value above $\sigma_{\max}/\kappa_{\max}$ and $0$ for the rest (the page uses one-sided
+Jacobi rotations, Golub \& Van Loan~\cite{GVL}; the Python library uses LAPACK through NumPy; both give the same $R^+$). With fewer knobs
+than spots the same formula gives the best partial correction.
+
+\subsection{Conditioning}
+The condition number $\kappa = \sigma_{\max}/\sigma_{\min}$ bounds how much a measurement error is amplified in the turns:
+$\|\delta\mathbf{t}\|/\|\mathbf{t}\| \le \kappa\,\|\delta\mathbf{o}\|/\|\mathbf{o}\|$. For two mirrors followed by free space the $x$ block alone has
+\[
+  \det\begin{pmatrix}R_{x_A,1} & R_{x_A,2}\\ R_{x_B,1} & R_{x_B,2}\end{pmatrix} = -4\,\sigma_1\sigma_2\,k_1k_2\,d_{12}\,d_{AB},\qquad k_i = p_i/\ell_i,
+\]
+so it becomes singular when the mirrors are close together ($d_{12}\to0$) or the two target planes are ($d_{AB}\to0$): the two knobs then
+do nearly the same thing. A $2\times2$ block has the closed-form singular values $\sigma^2 = \tfrac12\bigl(F\pm\sqrt{F^2-4\det^2}\bigr)$,
+$F = \sum R_{ij}^2$. Example (page defaults, $45^\circ$ mounts): targets 350~mm apart give $\kappa < 50$; 2~mm apart give $\kappa \approx 2\times10^3$.
+
+\subsection{Turns a hand can make}
+Each turn $t_j$ is rounded to the nearest $1/N$ turn ($N$ = 8 \dots\ 128) and written as a mixed fraction with its direction and angle
+($360^\circ\times$ turns); a turn smaller than $1/N$ is ``leave it''. Real mounts have backlash, a slightly non-linear thread and cross-talk, so
+the correction is repeated: measure, solve, turn.
+
+% =====================================================================
+\section{Pulsed source}\label{sec:pulse}
+Identical transform-limited pulses; $\tau$ is the intensity full width at half maximum, $f$ the repetition rate, $P$ the average power.
+\begin{keybox}
+\[ E = \frac{P}{f},\qquad P_0 = c_s\,\frac{E}{\tau},\quad c_{\text{Gauss}} = 2\sqrt{\ln 2/\pi} = 0.939,\ \ c_{\text{sech}^2} = \operatorname{acosh}\sqrt2 = 0.881; \]
+\[ F = \frac{2E}{\pi\,w_t w_s},\qquad I = \frac{2P_{\text{peak}}}{\pi\,w_t w_s}\qquad\text{\pars{(peak values, across the beam)}} \]
+\end{keybox}
+On a surface met at the angle $\vartheta$ both are lower by $\cos\vartheta$. \textbf{Dispersion} comes only from the glass chosen for a slab,
+thick lens or Brewster plate; the element's index $n$ still sets the beam optics. With $k(\omega) = n(\omega)\,\omega/c$ from the Sellmeier
+formula of that glass (fused silica and sapphire, ordinary: \cite{Malitson}; N-BK7, N-SF11: Schott), the group delay dispersion is
+$\varphi_2 = k''\ell$ with $\ell = d$ (slab, thick lens on axis) or $d/\cos\vartheta'$ (Brewster plate); air counts as zero. Fused silica at
+800~nm: $k'' = 36.16$~fs$^2$/mm, N-BK7 44.65~fs$^2$/mm \cite{NewportGVD}. A transform-limited Gaussian pulse leaves with
+\begin{keybox}
+\[ \tau' = \tau\sqrt{1 + \Bigl(\frac{4\ln 2\,\varphi_2}{\tau^2}\Bigr)^2},\qquad P_0' = P_0\,\tau/\tau' ; \]
+\end{keybox}
+for sech$^2$ pulses $\tau'$ and the peak power are computed numerically (FFT, spectral phase $-\varphi_2\Omega^2/2$); for large $\varphi_2$,
+$\tau' \to |\varphi_2|\,\Delta\Omega$ with $\Delta\Omega$ the spectral width. Third order dispersion, self-phase modulation, gain and loss are
+not included.
+
+\paragraph{Mode-locked cavity.} One pulse circulates. The repetition rate is the free spectral range with the group path,
+$f = c/\sum n_g\ell$ over one round trip ($n_g$ for parts with a glass, otherwise $n$). A standing-wave cavity meets every inner part twice,
+a ring once, and the same sum gives the glass part of the round-trip $\varphi_2$, to which a settable mirror or compressor value is added.
+With the average output power $P$ leaving through M2 (power reflectivity $\mathcal R_2$) the energy of the circulating pulse is
+\begin{keybox}
+\[ E_{\text{inside}} = \frac{P}{f\,(1 - \mathcal R_2)} . \]
+\end{keybox}
+Fluences on the mirrors and at the tightest point inside each plate use the cavity mode's $w_t$, $w_s$, one pass, and take $\tau$ to be the
+same everywhere in the cavity. A pulse with $\varphi_2 \ne 0$ per round trip is not a steady state without a further mechanism (for
+$\varphi_2 < 0$, self-phase modulation: not computed).
+
+% =====================================================================
+\section{How the formulas are checked}\label{sec:checks}
+\texttt{python opticsbox\_beams.py} runs 92 checks. 73 are textbook or closed-form values, among them (lens imaging, Gouy
+phase, lensmaker in air and in a medium, telescope, slab shift, mirror $f_t$, $f_s$, Brewster $d_t$, $d_s$ and the fold compensation, confocal/symmetric/hemispherical cavities, stability
+edges, $m = 2g_1g_2-1$, round-trip Gouy and $\cos\psi_{\text{rt}} = m$, $\Delta\nu_T$, folded-cavity $m_t$, $m_s$, overlap limits, the one-lens match giving $\eta = 1$,
+every fiber limit, the 1~dB tolerance, the HG sums and $P_{00}$, the beam-walk formula, the table layout (default table and converted
+two-mirror geometries against that formula, random tables against the 3-D ray trace), the mount (pivot corner $\to$ signs from the three
+contact points, the mount check against a ray trace with corner pivots, its refusals), $\det = \pm4k_1k_2d_{12}d_{AB}$, the condition number
+against the $2\times2$ closed form), plus independent numerical integrals: the overlap formula against direct integration of the two fields,
+the fiber formula with offset, tilt, defocus and unequal waists against a 64\,001-point integral ($10^{-6}$), and the Poisson weights
+against overlaps with $u_0,\dots,u_5$ ($2\times10^{-16}$), and the resonator of Section~\ref{sec:line}
+against up to 6000 summed round trips (with the energy balance), a bisection of the Airy half maximum, the Lorentzian sum, the
+high-finesse textbook value, the coupling limits and edge cases, the pulsed source (glass GVD values, a plate passed twice or once, repetition rate and circulating energy, fluence and intensity of a textbook pulse train, Gaussian and sech$^2$ broadening), and the exact fold-mirror rule, and the stability zones and mirror tilts of
+Sections~\ref{sec:scan} and \ref{sec:tilt}.
+
+The other 19 run the pages' own JavaScript (the shared optics core and the physics sections of \texttt{beams.html} and
+\texttt{align.html}, in Node.js) on 40--120 random inputs each and compare with the Python functions. Worst normwise relative differences:
+
+\begin{keybox}
+\begin{tabularx}{\linewidth}{@{}Xr@{}}
+Element matrices and augmented misalignment & $1\times10^{-17}$\\
+$q$ law, beam parameters, Gouy phase & $1\times10^{-15}$\\
+Round-trip stability and mode; two-mirror formulas & $3\times10^{-16}$\\
+Overlap and Kogelnik--Li lens & $5\times10^{-16}$\\
+Full cavity analysis (folded with a slab, Z-fold with a Brewster plate, two-mirror): $m$, $q$, Gouy phases, FSR, $\Delta\nu_T$, spots, mode list & $3\times10^{-13}$\\
+SVD pseudo-inverse: $\sigma_i$, $R^+$, $\kappa$, turns & $5\times10^{-15}$\\
+Two-mirror walk; table layout (path, angles, rays, response); mount settings and check; fiber coupling; HG fractions & $2\times10^{-15}$\\
+Resonator: finesses, linewidth, lifetime, $Q$, Airy curves, coupling, degeneracy criterion & $3\times10^{-16}$\\
+Mirror tilts (two-mirror, folded, ring): axis shift and slope at every mirror, spots; stability-scan edges and bands & $5\times10^{-15}$\\
+Pulsed source: GDD, durations, spots, fluence and intensity along lines and in cavities & $4\times10^{-11}$\\
+\end{tabularx}
+\end{keybox}
+If Node.js or the pages are missing, that part is skipped with a note. The pages run their own self-tests in a ``Checks'' panel
+(\texttt{node tools/test\_pages.js} runs them all).
+
+% =====================================================================
+\begin{thebibliography}{99}
+\bibitem{Siegman} A.~E. Siegman, \emph{Lasers} (University Science Books, Mill Valley, 1986), ch.~15 (ray matrices, misalignment),
+  17 (Gaussian beams), 19--21 (resonators).
+\bibitem{HKW} R.~Hauck, H.~P. Kortz and H.~Weber, ``Misalignment sensitivity of optical resonators,'' Appl.\ Opt.\ \textbf{19},
+  598--601 (1980).
+\bibitem{ST} B.~E.~A. Saleh and M.~C. Teich, \emph{Fundamentals of Photonics}, 2nd ed.\ (Wiley, 2007), ch.~1 (matrix optics) and 3 (beam optics).
+\bibitem{KL} H.~Kogelnik and T.~Li, ``Laser beams and resonators,'' Appl.\ Opt.\ \textbf{5}, 1550--1567 (1966).
+\bibitem{Ismail} N.~Ismail, C.~C. Kores, D.~Geskus and M.~Pollnau, ``Fabry--P\'erot resonator: spectral line shapes, generic and related
+  Airy distributions, linewidths, finesses, and performance at low or frequency-dependent reflectivity,'' Opt.\ Express \textbf{24},
+  16366--16389 (2016).
+\bibitem{KIDS} H.~Kogelnik, E.~P. Ippen, A.~Dienes and C.~V. Shank, ``Astigmatically compensated cavities for CW dye lasers,''
+  IEEE J.\ Quantum Electron.\ \textbf{8}, 373--379 (1972).
+\bibitem{JD} W.~B. Joyce and B.~C. DeLoach, ``Alignment of Gaussian beams,'' Appl.\ Opt.\ \textbf{23}, 4187--4196 (1984).
+\bibitem{Anderson} D.~Z. Anderson, ``Alignment of resonant optical cavities,'' Appl.\ Opt.\ \textbf{23}, 2944--2949 (1984).
+\bibitem{LFW} Laser Focus World, ``Photonics Products: Mounts and Accessories: Tip/tilt mirror mounts deliver accuracy, stability''
+  (laserfocusworld.com): two screw actuators at $90^\circ$ to each other about the pivot.
+\bibitem{WikiMount} Wikipedia, ``Mirror mount'': the front plate is pivoted by two fine screws and rotates about the first ball, not the
+  mirror's centre.
+\bibitem{TL} Thorlabs, ``Kinematic mirror mounts with two adjusters'' (KM100 product listing, thorlabs.com).
+\bibitem{NP} Newport, product page 9819, ``Convertible Clear Edge Mirror Mount'' (newport.com).
+\bibitem{GVL} G.~H. Golub and C.~F. Van Loan, \emph{Matrix Computations} (Johns Hopkins University Press), §8.6 (Jacobi SVD).
+\bibitem{Malitson} I.~H. Malitson, ``Interspecimen comparison of the refractive index of fused silica,'' J.\ Opt.\ Soc.\ Am.\ \textbf{55},
+  1205--1208 (1965); ``Refraction and dispersion of synthetic sapphire,'' J.\ Opt.\ Soc.\ Am.\ \textbf{52}, 1377--1379 (1962).
+\bibitem{NewportGVD} Newport, technical note ``The effect of dispersion on ultrashort pulses'' (newport.com): table of material GVD.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpticsBox</title>
+<meta name="description" content="OpticsBox: free browser-based optics simulators: photonic chip circuits, a laser-to-chip RF link, Gaussian beams and cavities, and laser alignment.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M3 9 L11 4 H25 L17 9 Z M17 9 L25 4 V22 L17 27 Z' fill='%23e7edfd' stroke='%23141b26' stroke-width='1.6'/%3E%3Crect x='3' y='9' width='14' height='18' fill='%23fff' stroke='%23141b26' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* ---------- OBX ui: the look shared by every page (edit shell/obx-ui.css, then run tools/build.py) ---------- */
+/* Paper and ink; colour means light (--light), selection (--accent) or data. A physical view that shows light in the dark
+   (chip Light/3D, RF 3D) sits on a .stage; diagrams sit on the page. Motion only answers an action or shows light moving. */
+:root {
+  --bg: #f4f5f6; --panel: #ffffff; --field: #f6f7f8; --ink: #15181d; --muted: #59606b; --line: #dde0e5; --rail: #b6bcc5;
+  --accent: #1d5fa8; --accent-soft: #e7eef8; --on-accent: #ffffff; --tip-bg: #15181d; --tip-ink: #f4f5f6; --seg: #eceef1; --seg-on: #ffffff;
+  --grid: #eaecef; --good: #11804f; --bad: #c0262d; --light: #2456d6; --shadow: none;
+  --stage: #0c0f14; --stage-line: #232a35; --stage-ink: #d7dde7; --stage-muted: #8c97a8;
+  --r: 8px; --r-s: 6px; --ease: cubic-bezier(.2, .7, .2, 1);
+  --f-display: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --f-head: "STIX Two Text", Cambria, Georgia, serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111317; --panel: #191c21; --field: #20242b; --ink: #e7e9ed; --muted: #9ea6b3; --line: #2c3139; --rail: #464d58;
+  --accent: #8ab6ea; --accent-soft: #1e2b3d; --on-accent: #0f1620; --tip-bg: #e7e9ed; --tip-ink: #111317; --seg: #22262d; --seg-on: #353b45;
+  --grid: #262a31; --good: #4ade80; --bad: #f87171; --light: #6ea8ff; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111317; --panel: #191c21; --field: #20242b; --ink: #e7e9ed; --muted: #9ea6b3; --line: #2c3139; --rail: #464d58;
+  --accent: #8ab6ea; --accent-soft: #1e2b3d; --on-accent: #0f1620; --tip-bg: #e7e9ed; --tip-ink: #111317; --seg: #22262d; --seg-on: #353b45;
+  --grid: #262a31; --good: #4ade80; --bad: #f87171; --light: #6ea8ff; color-scheme: dark }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-display); margin: 0; overflow-x: hidden;
+  padding: 0 max(18px, env(safe-area-inset-right, 0px)) 40px max(18px, env(safe-area-inset-left, 0px)); }
+h1, h2, h3 { font-family: var(--f-head); font-weight: 600; margin: 0; letter-spacing: 0; }
+h2 { font-size: 17px; line-height: 1.3; } h3 { font-size: 15px; }
+
+/* ---- app bar: <header class="top"><a class="logo" href="index.html">svg</a><h1>OpticsBox</h1><div id="obxbar"></div><div class="acts">…</div></header> */
+header.top { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; max-width: none; min-height: 56px; margin: 0 -18px 18px; padding: 9px 18px;
+  background: var(--panel); border-bottom: 1px solid var(--line); }
+header.top .logo, header.top .brand svg { width: 32px; height: 26px; flex: none; display: block; }
+header.top h1 { font-size: 19px; line-height: 1.2; margin: 0; }
+header.top #obxbar { flex: 1; min-width: 0; margin: 0; }
+header.top .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+
+/* ---- controls ---- */
+button, .btn { font: 600 14px/1.25 var(--f-display); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); min-height: 34px; padding: 6px 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: border-color .15s, background-color .15s, color .15s, transform .08s; }
+button:hover, .btn:hover { border-color: var(--ink); }
+button:active, .btn:active { transform: scale(.975); }
+button:disabled { opacity: .45; cursor: default; transform: none; border-color: var(--line); }
+button.primary, .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+button.icon { min-width: 34px; padding: 6px 8px; font-weight: 500; }
+button:focus-visible, .btn:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, select, textarea { font: 14px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); min-height: 34px; padding: 6px 9px; min-width: 0; transition: border-color .15s; }
+select { font-family: var(--f-display); }
+input[type="checkbox"], input[type="radio"] { min-height: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+input[type="range"] { min-height: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+input:hover, select:hover { border-color: var(--rail); }
+input:focus, select:focus { border-color: var(--accent); }
+input.bad { border-color: var(--bad); }
+label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); min-width: 0; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--seg); border: 0; border-radius: var(--r); }
+.seg button { border: 0; background: transparent; color: var(--muted); font-weight: 600; min-height: 28px; padding: 3px 12px; border-radius: var(--r-s); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.tabs { display: flex; gap: 2px; max-width: 100%; overflow-x: auto; overflow-y: hidden; background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); padding: 8px 14px; margin-bottom: -1px; white-space: nowrap; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* ---- surfaces ---- */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; box-shadow: none; }
+.stage { color-scheme: dark; background: var(--stage); color: var(--stage-ink); border: 1px solid var(--stage-line); border-radius: var(--r); }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 9px 12px 10px; box-shadow: inset 0 2px 0 var(--k, transparent); min-width: 0; }
+.stat .k { font: 400 13px/1.35 var(--f-display); color: var(--muted); }
+.stat .v { font: 500 19px/1.35 var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat .s { font: 400 12.5px/1.35 var(--f-display); color: var(--muted); overflow-wrap: anywhere; }
+summary { cursor: pointer; font: 600 15px var(--f-head); padding: 2px 0; }
+details > summary ~ * { animation: obx-in .22s var(--ease); }
+
+/* ---- tool palettes (components, optics) ---- */
+.tile { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); font: 500 12px/1.2 var(--f-display); color: var(--muted); text-align: center; }
+.tile:hover { color: var(--ink); border-color: var(--ink); }
+
+/* ---- motion ---- */
+@view-transition { navigation: auto; }
+@keyframes obx-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.obx-swap { animation: obx-in .22s var(--ease); }                                     /* add when a view is switched */
+@keyframes obx-flow { to { stroke-dashoffset: -28; } }
+.obx-flow { fill: none; stroke: var(--light); stroke-linecap: round; stroke-dasharray: 5 23; animation: obx-flow .9s linear infinite; }   /* light travelling along a copy of a path */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } .obx-flow { display: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+@media (max-width: 599px) { body { padding-left: 10px; padding-right: 10px; } header.top { margin: 0 -10px 12px; padding: 8px 10px; min-height: 0; gap: 6px 10px; } }
+/* ---------- end of OBX ui ---------- */
+/* ---- home page only ---- */
+.top-in, main, .foot { max-width: 1000px; margin-left: auto; margin-right: auto; }
+header.top h1 { flex: 1; font-size: 22px; }
+
+/* the two sections */
+.families { display: flex; width: max-content; max-width: 100%; margin: 4px auto 24px; padding: 4px; gap: 4px; background: var(--seg); border-radius: 12px; }
+.families button { font: 600 17px/1.25 var(--f-head); color: var(--muted); background: transparent; border-color: transparent; border-radius: var(--r); padding: 9px 26px; min-height: 42px; }
+.families button:hover { color: var(--ink); border-color: transparent; }
+.families button[aria-selected="true"] { color: var(--ink); background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
+.families .short { display: none; }
+@media (max-width: 599px) { .families { width: 100%; } .families button { flex: 1; padding: 8px; font-size: 16px; } .families .long:not(:only-child) { display: none; } .families .short { display: inline; } }
+
+/* a card per tool: figure, name, where to start */
+.toolrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 699px) { .toolrow { grid-template-columns: minmax(0, 1fr); max-width: 520px; margin: 0 auto; } }
+.tool { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.fig { display: block; aspect-ratio: 2 / 1; border-bottom: 1px solid var(--line); }
+.fig svg { display: block; width: 100%; height: 100%; }
+.tool h2 { font-size: 20px; margin: 12px 16px 8px; }
+@media (min-width: 700px) { @supports (grid-template-rows: subgrid) { .toolrow .tool { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; } } }
+.tool .ex { display: flex; flex-direction: column; padding: 0 16px; }
+.tool .ex a { color: var(--ink); text-decoration: none; padding: 7px 0; border-top: 1px solid var(--line); line-height: 1.3; transition: color .15s, padding-left .18s var(--ease); }
+.tool .ex a:hover, .tool .ex a:focus-visible { color: var(--accent); padding-left: 6px; }
+.tool .ex .rest { display: flex; flex-direction: column; animation: obx-in .22s var(--ease); }
+.tool .acts { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
+.tool .allex { border: 0; background: transparent; color: var(--muted); font-weight: 500; padding: 6px 2px; }
+.soonline { color: var(--muted); margin: 18px 0 0; font-size: 14.5px; text-align: center; }
+.soonline b { color: var(--ink); font-weight: 600; }
+
+/* the title-card pictures (see FIG below) */
+.fig text { font: 15px var(--f-display); fill: var(--muted); }
+.fig .ink { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fig .body { fill: var(--field); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.fig .mirror { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
+.fig .light { fill: none; stroke: var(--light); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.fig .wash { fill: var(--light); fill-opacity: .13; stroke: none; }
+.fig .dash { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 6; }
+.fig .flow { fill: none; stroke: var(--panel); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 3 21; opacity: 0; }
+.tool:hover .fig .flow, .tool:focus-within .fig .flow { opacity: .95; animation: fig-flow 1s linear infinite; }
+@keyframes fig-flow { to { stroke-dashoffset: -24; } }
+@media (prefers-reduced-motion: reduce) { .fig .flow { display: none; } }
+
+/* recent projects: a list by default; the grid shows the saved pictures */
+.recent { margin-top: 32px; }
+.rhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
+.rhead h2 { flex: 1; min-width: 160px; font-size: 19px; }
+.rhead .cnt { font: 400 14px var(--f-display); color: var(--muted); margin-left: 4px; }
+.rhead input[type=search] { width: min(230px, 100%); font-family: var(--f-display); }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 14px; }
+.pcard { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; transition: border-color .15s, background-color .15s; }
+.pcard:hover { border-color: var(--rail); }
+.pcard.on { z-index: 5; }
+.pcard a.open { display: block; color: inherit; text-decoration: none; }
+.pcard .pic { position: relative; aspect-ratio: 200 / 112; overflow: hidden; display: grid; place-items: center; border-bottom: 1px solid var(--line); }
+.pcard .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 6px 8px; display: block; }
+.pcard .pic .ph { font-size: 13px; color: var(--muted); }
+.pcard .glyph { display: none; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 8px; background: var(--accent-soft); }
+.pcard .glyph svg { display: block; width: 20px; height: 20px; fill: none; stroke: var(--light); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pcard .meta { display: block; padding: 8px 40px 9px 12px; min-width: 0; }
+.pcard .nm { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard .tl, .pcard .wh { font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+.pcard .tl::after { content: ", "; }
+.pcard .more { position: absolute; right: 6px; bottom: 11px; border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; padding: 4px 8px; min-height: 28px; }
+.pcard .more:hover, .pcard .more[aria-expanded="true"] { background: var(--field); color: var(--ink); }
+.pcard input.rn { width: 100%; font-weight: 600; font-family: var(--f-display); }
+.pgrid.list { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+.pgrid.list .pcard { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; animation: obx-in .25s var(--ease) both; }
+.pgrid.list .pcard:first-child { border-top: 0; }
+.pgrid.list .pcard:hover { background: var(--field); }
+.pgrid.list .pcard a.open { display: flex; align-items: center; gap: 14px; padding: 0 50px 0 14px; min-height: 48px; }
+.pgrid.list .pcard .pic { display: none; }
+.pgrid.list .pcard .glyph { display: grid; }
+.pgrid.list .pcard .meta { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 170px 100px; align-items: center; gap: 14px; padding: 6px 0; }
+.pgrid.list .pcard .tl::after { content: none; }
+.pgrid.list .pcard .wh { text-align: right; }
+.pgrid.list .pcard .more { top: 50%; bottom: auto; transform: translateY(-50%); }
+@media (max-width: 599px) { .pgrid.list .pcard .meta { display: block; } .pgrid.list .pcard .nm { white-space: nowrap; } .pgrid.list .pcard .tl::after { content: ", "; } }
+.pgrid.list .empty { padding: 14px; }
+.menu { position: absolute; z-index: 30; right: 4px; bottom: 42px; display: flex; flex-direction: column; min-width: 160px; padding: 4px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--rail); animation: obx-in .16s var(--ease); }
+.pgrid.list .menu { bottom: auto; top: calc(100% - 6px); }
+.menu button { border: 0; background: transparent; justify-content: flex-start; font-weight: 500; }
+.menu button:hover, .menu button:focus-visible { background: var(--field); }
+.menu button.del { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
+.empty { grid-column: 1 / -1; color: var(--muted); padding: 6px 0 10px; }
+.toast { position: fixed; z-index: 70; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px));
+  background: var(--tip-bg); color: var(--tip-ink); padding: 12px 16px; border-radius: var(--r); display: flex; gap: 12px; align-items: center; animation: obx-in .2s var(--ease); }
+.toast button { background: transparent; color: inherit; border-color: currentColor; }
+.foot { margin-top: 28px; font-size: 13.5px; color: var(--muted); text-align: center; }
+.foot a { color: inherit; }
+.warn { color: var(--bad); }
+</style>
+</head>
+<body>
+<header class="top">
+  <svg class="logo" viewBox="0 0 40 32" aria-hidden="true">
+    <path d="M3 9 L11 4 H25 L17 9 Z M17 9 L25 4 V22 L17 27 Z" fill="var(--field)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
+    <rect x="3" y="9" width="14" height="18" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M21 15 C24 9 26 9 28.5 15 S33 21 35.5 15 S38 11 39 12" fill="none" stroke="var(--light)" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <h1>OpticsBox</h1>
+  <div class="acts">
+    <button id="importbtn" title="Open project or backup files (.json)">Import</button>
+    <button id="exportall" title="Every project in one .json file">Export all</button>
+    <button id="themebtn" class="icon" aria-label="Switch between the light and dark theme">◐</button>
+    <input type="file" id="importfile" accept=".json,application/json" multiple hidden>
+  </div>
+</header>
+<main>
+  <div class="families" id="families" role="tablist" aria-label="Section"></div>
+  <section id="toolrow" aria-label="Tools"></section>
+  <section class="recent" aria-labelledby="rtitle">
+    <div class="rhead">
+      <h2 id="rtitle">Recent projects <span class="cnt" id="pcount" hidden></span></h2>
+      <input type="search" id="q" placeholder="Search projects" aria-label="Search projects">
+      <select id="ftool" aria-label="Show projects from"><option value="">All tools</option></select>
+      <div class="seg" role="group" aria-label="Layout"><button data-lay="list" aria-pressed="true">List</button><button data-lay="grid" aria-pressed="false">Grid</button></div>
+    </div>
+    <div class="pgrid" id="projects"></div>
+  </section>
+</main>
+<p class="foot" id="foot">Projects are saved in this browser. <a href="https://github.com/UnixPenguin/opticsbox">Source on GitHub</a></p>
+<script id="obx-main">
+// ---------- OBX shell: projects, header, guided examples (shared; edit shell/obx-shell.js, then run tools/build.py) ----------
+// Every page carries an identical copy of this block inside its main script (so a page saved on its own still works).
+// Projects live in localStorage: "obx-projects" is the index [{id, tool, name, created, opened, thumb}], and
+// "obx-p:<id>" holds each project's data (whatever the tool saves). Everything is wrapped in try/catch, so the pages
+// still work, without saving, when storage is blocked.
+const OBX = (() => {
+  const TOOLS = {
+    chip: {name: "Chip circuits", page: "OpticsBox.html", icon: "▭", group: "pic"},
+    rflink: {name: "Laser-to-chip RF link", page: "rflink.html", icon: "∿", group: "pic"},
+    beams: {name: "Beams & cavities", page: "beams.html", icon: "◎", group: "fso"},
+    align: {name: "Alignment", page: "align.html", icon: "⌖", group: "fso"},
+    lattice: {name: "Lattice explorer", page: "lattice.html", icon: "⬡", group: "fso", soon: true},     // soon: shown on the home page as "coming soon", not published
+  };
+  const IDX = "obx-projects", KEY = id => "obx-p:" + id, CUR = tool => "obx-current-" + tool;
+  let ok = true;
+  const ls = {
+    get(k) { try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { ok = false; return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+  try { const t = "obx-test"; localStorage.setItem(t, "1"); localStorage.removeItem(t); } catch (e) { ok = false; }
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const list = () => { const a = ls.get(IDX); return Array.isArray(a) ? a.filter(p => p && p.id && TOOLS[p.tool]) : []; };
+  const setList = a => ls.set(IDX, a);
+  const meta = id => list().find(p => p.id === id) || null;
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function create(tool, name, data, thumb) {
+    const id = newId(), now = Date.now();
+    ls.set(KEY(id), data);
+    setList([{id, tool, name: name || "Untitled", created: now, opened: now, thumb: thumb || ""}, ...list()]);
+    return id;
+  }
+  function patch(id, f) { const a = list(), p = a.find(q => q.id === id); if (!p) return null; f(p); setList(a); return p; }
+  const api = {
+    TOOLS, esc,
+    get available() { return ok; },
+    list, meta,
+    load: id => ls.get(KEY(id)),
+    create,
+    save(id, data, thumb) { if (!id) return; ls.set(KEY(id), data); patch(id, p => { p.opened = Date.now(); if (thumb != null) p.thumb = thumb; }); },
+    rename(id, name) { name = String(name || "").trim().slice(0, 120); if (name) patch(id, p => p.name = name); },
+    touch(id) { patch(id, p => p.opened = Date.now()); },
+    duplicate(id) { const p = meta(id); if (!p) return null; return create(p.tool, p.name + " (copy)", ls.get(KEY(id)), p.thumb); },
+    remove(id) { ls.del(KEY(id)); setList(list().filter(p => p.id !== id)); },
+    url: (tool, id, extra) => TOOLS[tool].page + (id ? "?p=" + encodeURIComponent(id) : "") + (extra || ""),
+    // ---- files: one project, or all of them as a backup ----
+    exportOne(id) { const p = meta(id); return p && {format: "opticsbox-project", version: 1, project: {...p, data: ls.get(KEY(id))}}; },
+    exportAll() { return {format: "opticsbox-backup", version: 1, saved: new Date().toISOString(), projects: list().map(p => ({...p, data: ls.get(KEY(p.id))}))}; },
+    importFile(obj) {      // returns the ids of the projects added (always as new projects, nothing is overwritten)
+      const items = obj && obj.format === "opticsbox-project" ? [obj.project] : obj && obj.format === "opticsbox-backup" && Array.isArray(obj.projects) ? obj.projects : null;
+      if (!items) throw new Error("This is not an OpticsBox project file.");
+      const ids = [];
+      for (const it of items.slice().reverse()) if (it && TOOLS[it.tool] && it.data != null) {
+        const id = create(it.tool, it.name, it.data, typeof it.thumb === "string" && it.thumb.length < 60000 ? it.thumb : "");
+        ids.push(id);
+      }
+      return ids;
+    },
+    download(name, text, type = "application/json") {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    },
+    fileName: (name, ext = ".json") => (String(name || "project").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "project") + ext,
+    // A page opened inside a frame (claude.ai) or saved as a single file has no landing page next to it.
+    get home() { try { return window.top === window && !window.OBX_START; } catch (e) { return false; } },
+    // ---- opening a page: which project? ----
+    // ?p=<id> opens that project; ?new=<template> (or ?new=blank) makes a new one; otherwise the tool's last project.
+    // opts.template(tid) → {name, data} | null, opts.blank() → {name, data}, opts.incoming() → {name, data} | null
+    // (e.g. a share link), opts.legacy() → {name, data} | null (state saved before projects existed).
+    boot(tool, opts) {
+      const q = new URLSearchParams(location.search);
+      let id = null, made = null, tid = null;
+      const make = (src, t) => { made = src; tid = t || null; id = create(tool, src.name, src.data, ""); };
+      const inc = opts.incoming && opts.incoming();
+      if (inc) make(inc);
+      else if (q.get("new")) { tid = q.get("new"); make((tid !== "blank" && opts.template && opts.template(tid)) || opts.blank(), tid); }
+      else if (q.get("p") && meta(q.get("p")) && ls.get(KEY(q.get("p"))) != null) id = q.get("p");
+      else {
+        const cur = ls.get(CUR(tool));
+        if (cur && meta(cur) && ls.get(KEY(cur)) != null) id = cur;
+        else { const old = opts.legacy && opts.legacy(); make(old || opts.blank()); }
+      }
+      ls.set(CUR(tool), id); api.touch(id);
+      if (ok && (q.get("p") !== id || q.get("new"))) { try { history.replaceState(null, "", location.pathname + "?p=" + encodeURIComponent(id)); } catch (e) {} }
+      return {id, data: made ? made.data : ls.get(KEY(id)), isNew: !!made, template: tid};
+    },
+    // ---- header: home link, tool name, editable project name, export ----
+    header(el, tool, id, onExport) {
+      if (!el) return;
+      const p = meta(id), T = TOOLS[tool];
+      el.classList.add("obx-bar");
+      el.innerHTML = (api.home ? `<a class="obx-home" href="index.html" title="All tools and projects">⌂ Home</a><span class="obx-sep" aria-hidden="true">›</span>` : "") +
+        `<span class="obx-tool">${esc(T.name)}</span><span class="obx-sep" aria-hidden="true">›</span>` +
+        `<input class="obx-name" aria-label="Project name" maxlength="120" value="${esc(p ? p.name : "Untitled")}">` +
+        `<button type="button" class="obx-exp" title="Save this project as a .json file (open it again from the OpticsBox home page)">Export</button>` +
+        (ok ? "" : `<span class="obx-warn" title="The browser is blocking storage, so nothing is kept after you close the page. Use Export.">not saved</span>`);
+      const inp = el.querySelector(".obx-name");
+      inp.addEventListener("change", () => { api.rename(id, inp.value); const m = meta(id); if (m) inp.value = m.name; });
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });
+      el.querySelector(".obx-exp").onclick = () => { if (onExport) return onExport(); const f = api.exportOne(id); if (f) api.download(api.fileName(f.project.name), JSON.stringify(f, null, 1)); };
+    },
+    // ---- guided examples: {name, steps: [{text, el?: selector to highlight, act?: fn, actLabel?, enter?: fn run when the step shows}]} ----
+    // Next runs a step's "Show me" change if it hasn't been made yet, so later steps can rely on it (each change runs once).
+    tour(guide) {
+      api.endTour();
+      let i = 0;
+      const done = new Set();
+      const box = document.createElement("div"); box.className = "obx-tour"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Guided example: " + guide.name);
+      document.body.appendChild(box);
+      const clear = () => document.querySelectorAll(".obx-hl").forEach(e => e.classList.remove("obx-hl"));
+      const run = k => { const s = guide.steps[k]; if (!s.act || done.has(k)) return; done.add(k); try { s.act(); } catch (e) { console.error(e); } };
+      const show = () => {
+        const s = guide.steps[i], last = i === guide.steps.length - 1; clear();
+        box.innerHTML = `<div class="obx-tour-h"><b>${esc(guide.name)}</b><span>${i + 1} / ${guide.steps.length}</span><button type="button" class="obx-x" aria-label="Close the walkthrough">✕</button></div>
+          <div class="obx-tour-t" aria-live="polite">${s.text}</div>
+          <div class="obx-tour-b">${s.act ? `<button type="button" class="obx-act" ${done.has(i) ? "disabled" : ""}>${done.has(i) ? "Done ✓" : esc(s.actLabel || "Show me")}</button>` : ""}<span style="flex:1"></span>
+          <button type="button" class="obx-back" ${i ? "" : "disabled"}>Back</button><button type="button" class="obx-next primary" title="${s.act && !done.has(i) ? "Makes this step's change, then goes on" : ""}">${last ? "Done" : s.act && !done.has(i) ? "Apply & next" : "Next"}</button></div>`;
+        box.querySelector(".obx-x").onclick = api.endTour;
+        box.querySelector(".obx-back").onclick = () => { if (i) { i--; show(); } };
+        box.querySelector(".obx-next").onclick = () => { run(i); if (!last) { i++; show(); } else api.endTour(); };
+        const a = box.querySelector(".obx-act"); if (a) a.onclick = () => { run(i); a.textContent = "Done ✓"; a.disabled = true; const n = box.querySelector(".obx-next"); if (!last) n.textContent = "Next"; n.focus({preventScroll: true}); };
+        if (s.enter) { try { s.enter(); } catch (e) { console.error(e); } }      // e.g. switch to the tab the step talks about
+        const t = s.el && document.querySelector(s.el);
+        // on a phone the box covers the bottom of the screen, so bring the highlighted part to the middle
+        if (t) { t.classList.add("obx-hl"); try { t.scrollIntoView({block: innerWidth < 700 ? "center" : "nearest", behavior: "smooth"}); } catch (e) {} }
+        box.querySelector(".obx-next").focus({preventScroll: true});      // keep the keyboard in the box after the rebuild
+      };
+      const onKey = e => { if (e.key === "Escape") api.endTour(); };
+      document.addEventListener("keydown", onKey);
+      api.endTour = () => { clear(); box.remove(); document.removeEventListener("keydown", onKey); api.endTour = () => {}; };
+      show();
+    },
+    endTour() {},
+  };
+  const css = document.createElement("style");
+  // Look: the header is a plain breadcrumb and the walkthrough a bordered card; colours come from each page's tokens.
+  css.textContent = `.obx-bar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 14px; color: var(--muted); min-width: 0; max-width: 100%; }
+.obx-bar .obx-home { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--rail); text-underline-offset: 3px; padding: 2px 4px 2px 0; }
+.obx-bar .obx-home:hover { color: var(--accent); text-decoration-color: currentColor; }
+.obx-bar .obx-tool { padding: 0 2px; white-space: nowrap; }
+.obx-bar .obx-sep { opacity: .55; }
+.obx-bar .obx-name { font: 600 14px/1.3 var(--f-display); color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 3px 6px; width: min(240px, 52vw); }
+.obx-bar .obx-name:hover { border-color: var(--line); background: var(--panel); }
+.obx-bar .obx-name:focus { border-color: var(--accent); background: var(--panel); outline: none; }
+.obx-bar .obx-exp { font-size: 13px; padding: 2px 10px; border-radius: 4px; }
+.obx-bar .obx-warn { color: var(--bad); font-size: 13px; padding: 0 6px; }
+header.top .brand div:has(> h1) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+@media (max-width: 599px) { header.top:has(.obx-bar) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.obx-hl { outline: 2px solid var(--accent) !important; outline-offset: 3px; border-radius: 3px; }
+@media (max-width: 520px) { .obx-bar .obx-tool { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; } }
+.obx-tour { position: fixed; z-index: 90; right: 16px; bottom: 16px; width: min(380px, calc(100vw - 32px)); color: var(--ink); overflow: hidden;
+  background: var(--panel); border: 1px solid var(--ink); border-radius: 5px; padding: 14px 16px 13px; font: 15px/1.5 var(--f-display); }
+.obx-tour-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.obx-tour-h b { flex: 1; font: 600 15px/1.35 var(--f-head); }
+.obx-tour-h span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.obx-tour .obx-x { border: 0; background: transparent; color: var(--muted); padding: 2px 6px; }
+.obx-tour .obx-x:hover { color: var(--ink); background: var(--field); }
+.obx-tour-t { margin-bottom: 12px; } .obx-tour-t b { color: var(--accent); }
+.obx-tour-b { display: flex; gap: 6px; align-items: center; }
+.obx-tour-b button { border-radius: 4px; }
+.obx-tour-b button:disabled { opacity: .5; cursor: default; }`;
+  document.head.appendChild(css);
+  return api;
+})();
+// ---------- end of OBX shell ----------
+// ---------- landing page ----------
+const $ = s => document.querySelector(s), esc = OBX.esc;
+// A shared link made before the home page existed points here (…/#c=…): pass it on to the chip tool.
+if (location.hash.startsWith("#c=")) location.replace(OBX.TOOLS.chip.page + location.hash);
+// ---------- title-card pictures ----------
+// One idea per picture, large and plain: ink for hardware, --light for light. Schematic, not to scale. The thin "flow"
+// copies of the light paths only show while the card is hovered or focused.
+const svg = body => `<svg viewBox="0 0 400 200" aria-hidden="true">${body}</svg>`;
+const path = (cls, d) => `<path class="${cls}" d="${d}"/>`;
+const lit = d => path("light", d) + path("flow", d);
+const txt = (x, y, s) => `<text x="${x}" y="${y}" text-anchor="middle">${s}</text>`;
+const FIG = {
+  // a ring beside one arm of a Mach-Zehnder interferometer
+  chip: () => svg(lit("M36 78H66C84 78 90 102 108 102H128C146 102 152 78 170 78H230C248 78 254 102 272 102H292C310 102 316 78 334 78H364") +
+    lit("M36 142H66C84 142 90 118 108 118H128C146 118 152 142 170 142H230C248 142 254 118 272 118H292C310 118 316 142 334 142H364") +
+    `<circle class="light" cx="200" cy="49" r="23"/>`),
+  // laser, lens, a chip with a modulator driven by RF, detector
+  rflink: () => svg(`<rect class="body" x="30" y="78" width="46" height="44" rx="4"/>` + path("wash", "M76 88L116 76L166 100L116 124L76 112Z") +
+    `<path class="body" d="M116 70Q132 100 116 130Q100 100 116 70Z"/><rect class="body" x="166" y="58" width="148" height="84" rx="8"/>` +
+    lit("M76 100H192C208 100 210 82 226 82H260C276 82 278 100 294 100H338") + lit("M192 100C208 100 210 118 226 118H260C276 118 278 100 294 100") +
+    path("ink", "M214 28q7-16 14 0t14 0t14 0t14 0M242 36V56M236 49l6 8l6-8") + `<path class="body" d="M338 82H346A18 18 0 0 1 346 118H338Z"/>` +
+    txt(53, 166, "laser") + txt(240, 166, "chip") + txt(348, 166, "detector") + txt(296, 32, "RF")),
+  // the beam held between two curved mirrors
+  beams: () => svg(path("wash", "M82.8 62Q200 104 317.2 62Q324.8 90 317.2 118Q200 76 82.8 118Q75.2 90 82.8 62Z") + lit("M82.8 62Q200 104 317.2 62") + lit("M82.8 118Q200 76 317.2 118") +
+    path("mirror", "M92 38Q66 90 92 142M308 38Q334 90 308 142") + txt(78, 174, "mirror") + txt(322, 174, "mirror") + txt(200, 174, "laser beam")),
+  // two steering mirrors and a target: the reference beam hits it, the drifted one (dashed) misses
+  align: () => svg(`<rect class="body" x="34" y="122" width="52" height="34" rx="4"/><circle class="ink" cx="334" cy="56" r="18"/><circle class="ink" cx="334" cy="56" r="7"/>` +
+    path("dash", "M126 139L133.6 48.4L330 31.8") + lit("M86 139H126V56H334") + path("mirror", "M113 152L139 126M113 69L139 43") + `<circle cx="334" cy="56" r="3.5" fill="var(--light)"/>` +
+    txt(60, 180, "laser") + txt(334, 100, "target") + txt(236, 24, "drifted")),
+};
+// The tools and their examples. Guided examples open with a step-by-step walkthrough.
+// Each tool page builds the example from its id (?new=<id>); "blank" is an empty project.
+const SHORT = {chip: "Chip circuit", rflink: "RF link", beams: "Beams", align: "Alignment", lattice: "Lattice"};
+// the two families of tools; each tool names its family (group) in the shell's TOOLS
+const GROUPS = {pic: {name: "Photonic integrated circuits", short: "PIC"}, fso: {name: "Free-space optics"}};
+const CATALOG = {
+  rflink: {
+    examples: [["silicon", "Silicon photonic link", 1], ["align", "Laser-to-waveguide alignment", 1], ["hetero", "Hybrid vs heterogeneous integration", 1], ["lownoise", "Low-Vπ, high-power link"]]},
+  chip: {
+    examples: [["mzi", "Mach–Zehnder interferometer", 1], ["fp", "Fabry–Pérot cavity", 1], ["ringnotch", "Ring resonator filter", 1], ["fano", "Fano resonance (ring in an MZI)", 1],
+      ["pulsering", "Short pulse through a ring", 1], ["adddrop", "Add-drop channel filter"], ["michelson", "Michelson interferometer"], ["circulator", "Non-reciprocal circulator"], ["isolator", "Optical isolator (non-reciprocal MZI)", 1], ["pshift", "Phase-shifted Bragg grating"]]},
+  beams: {
+    examples: [["focus", "Focusing a collimated beam", 1], ["telescope", "Beam expander (telescope)", 1], ["collimate", "Collimating a diverging beam", 1],
+      ["stability", "Stable vs unstable resonator", 1], ["confocal", "Confocal cavity", 1], ["modematch", "Mode matching into a cavity", 1], ["finesse", "Linewidth, finesse and coupling", 1],["brewster", "Ti:sapphire cavity: Brewster crystal and fold angle", 1], ["stabscan", "Stability zones and mirror tilt", 1], ["modelocked", "Mode-locked laser cavity", 1], ["folded", "Folded cavity (astigmatism)"]]},
+  align: {
+    examples: [["walkthrough", "Save, calibrate, recover from drift", 1], ["pulsed", "Pulsed laser: many mirrors", 1], ["fiber", "Fiber coupling tolerances", 1], ["cavitymis", "Cavity misalignment and modes", 1]]},
+  lattice: {line: "How a laser pulse moves atoms, in 3D.",
+    examples: [["bi-phonon", "Bismuth A1g coherent phonon", 1], ["si-melt", "Non-thermal melting of silicon", 1], ["cw-heat", "CW heating and thermal strain", 1]]},
+};
+const EX_SHOWN = 2;      // examples listed under a tool before "All … examples"
+function drawTools() {
+  const live = Object.entries(OBX.TOOLS).filter(([, T]) => !T.soon), SHOWS = {chip: "fano", rflink: "silicon", beams: "stability", align: "walkthrough"};      // the example each figure opens
+  const card = ([k, T]) => {
+    const ex = CATALOG[k].examples, more = ex.length > EX_SHOWN, blank = `${esc(T.page)}?new=blank`;
+    const link = ([id, name, g]) => `<a href="${esc(T.page)}?new=${encodeURIComponent(id)}"${g ? ` title="Guided example"` : ""}><span>${esc(name)}</span></a>`;
+    return `<article class="tool" data-tool="${k}">
+      <a class="fig" href="${esc(T.page)}?new=${SHOWS[k]}" title="Open: ${esc(ex.find(e => e[0] === SHOWS[k])[1])}" tabindex="-1" aria-hidden="true">${FIG[k]()}</a>
+      <h2>${esc(T.name)}</h2>
+      <div class="ex">${ex.slice(0, EX_SHOWN).map(link).join("")}${more ? `<div class="rest" id="ex-${k}" hidden>${ex.slice(EX_SHOWN).map(link).join("")}</div>` : ""}</div>
+      <div class="acts"><a class="btn" href="${blank}" aria-label="Start blank: ${esc(T.name)}">Start blank</a>
+        ${more ? `<button type="button" class="allex" aria-expanded="false" aria-controls="ex-${k}" data-n="${ex.length}">All ${ex.length} examples</button>` : ""}</div>
+    </article>`;
+  };
+  $("#families").innerHTML = Object.entries(GROUPS).map(([g, G]) => `<button type="button" role="tab" id="tab-${g}" aria-controls="grp-${g}" data-group="${g}" aria-label="${esc(G.name)}"><span class="long">${esc(G.name)}</span>${G.short ? `<span class="short">${esc(G.short)}</span>` : ""}</button>`).join("");
+  $("#toolrow").innerHTML = Object.keys(GROUPS).map(g => {
+    const soon = Object.entries(OBX.TOOLS).filter(([, T]) => T.soon && T.group === g).map(([k, T]) => `<b>${esc(T.name)}</b> is coming soon: ${esc(CATALOG[k].line.charAt(0).toLowerCase() + CATALOG[k].line.slice(1))}`).join(" ");
+    return `<div role="tabpanel" id="grp-${g}" aria-labelledby="tab-${g}"><div class="toolrow">${live.filter(([, T]) => T.group === g).map(card).join("")}</div>${soon ? `<p class="soonline">${soon}</p>` : ""}</div>`;
+  }).join("");
+  showGroup(family);
+}
+let family = (() => { try { return localStorage.getItem("obx-home-family") === "fso" ? "fso" : "pic"; } catch (e) { return "pic"; } })();
+function showGroup(g) {
+  family = g; try { localStorage.setItem("obx-home-family", g); } catch (e) {}
+  for (const k of Object.keys(GROUPS)) { $("#grp-" + k).hidden = k !== g; const t = $("#tab-" + k); t.setAttribute("aria-selected", String(k === g)); t.tabIndex = k === g ? 0 : -1; }
+}
+$("#families").addEventListener("click", e => { const t = e.target.closest("[data-group]"); if (t) showGroup(t.dataset.group); });
+$("#families").addEventListener("keydown", e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const g = family === "pic" ? "fso" : "pic"; showGroup(g); $("#tab-" + g).focus(); });
+$("#toolrow").addEventListener("click", e => {
+  const b = e.target.closest(".allex"); if (!b) return;
+  const open = b.getAttribute("aria-expanded") !== "true", rest = document.getElementById(b.getAttribute("aria-controls"));
+  rest.hidden = !open; b.setAttribute("aria-expanded", String(open)); b.textContent = open ? "Show fewer" : `All ${b.dataset.n} examples`;
+  if (open && e.detail === 0) rest.querySelector("a").focus();      // opened from the keyboard: go on to the new links
+});
+$("#ftool").innerHTML += Object.entries(OBX.TOOLS).filter(([, T]) => !T.soon).map(([k, T]) => `<option value="${k}">${esc(T.name)}</option>`).join("");
+// A circuit saved before projects existed becomes the first chip project, so it shows up here too.
+(() => {
+  let s = null, done = false; try { s = JSON.parse(localStorage.getItem("opticsbox") || "null"); done = !!localStorage.getItem("obx-migrated-chip"); } catch (e) {}
+  if (done || OBX.list().some(p => p.tool === "chip")) return;
+  if (s && Array.isArray(s.blocks)) { const id = OBX.create("chip", "My circuit", s, ""); try { localStorage.setItem("obx-current-chip", JSON.stringify(id)); localStorage.setItem("obx-migrated-chip", "1"); } catch (e) {} }
+})();
+const ago = t => {
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  if (s < 86400 * 7) return Math.floor(s / 86400) + (s < 172800 ? " day ago" : " days ago");
+  return new Date(t).toLocaleDateString(undefined, {year: "numeric", month: "short", day: "numeric"});
+};
+let lay = (() => { try { return localStorage.getItem("obx-home-view") === "grid" ? "grid" : "list"; } catch (e) { return "list"; } })();
+let menuFor = null, renaming = null;
+// Previews are drawn by each tool; here they go on a coloured card, so drop a full-size background and use line colours
+// that read on light and dark cards (older chip previews used a dark navy line and a white background).
+const thumbFix = t => t.replace(/<rect width="200" height="112"[^>]*\/>/, "").replace(/#2b3957/g, "#8193b8")
+  .replace(/<filter[\s\S]*?<\/filter>/g, "").replace(/<(?:use|path)[^>]*filter="url\(#[^)]*\)"[^>]*\/>/g, "")      // blurred halos
+  .replace(/<(?:use|path)[^>]*(?:stroke-width="(?:6\.5|7)"[^>]*stroke-opacity="\.?[0-9.]+"|stroke-width="(?:7|4\.6)" opacity="\.[0-9]+")[^>]*\/>/g, "")      // wide faint glow strokes
+  .replace(/<use[^>]*stroke="#(?:fff|ffe6dc)"[^>]*\/>/g, "")      // white-hot cores
+  .replace(/#(?:ff3716|e0384a|c8102e|ff5c4d)/gi, "#4f7cf7");      // light was drawn red for a while
+// one plain symbol for each kind of project, for the list: ring beside a waveguide, RF wave, cavity, target
+const GLYPH = {
+  chip: `<path d="M3 19h18"/><circle cx="12" cy="9.5" r="5.5"/>`,
+  rflink: `<path d="M2 12q2.5-9 5 0t5 0t5 0t5 0"/>`,
+  beams: `<path d="M4 4q5 8 0 16M20 4q-5 8 0 16M7 9q5 4 10 0M7 15q5-4 10 0"/>`,
+  align: `<circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>`,
+};
+function drawProjects() {
+  const q = $("#q").value.trim().toLowerCase(), ft = $("#ftool").value;
+  const all = OBX.list().filter(p => !OBX.TOOLS[p.tool].soon).sort((a, b) => (b.opened || 0) - (a.opened || 0));
+  const ps = all.filter(p => (!ft || p.tool === ft) && (!q || p.name.toLowerCase().includes(q) || OBX.TOOLS[p.tool].name.toLowerCase().includes(q)));
+  for (const el of [$("#q"), $("#ftool"), $(".rhead .seg")]) el.hidden = !all.length;     // nothing to search or sort yet
+  const box = $("#projects"); box.className = "pgrid" + (lay === "list" ? " list" : "");
+  const cnt = $("#pcount"); if (cnt) { cnt.hidden = !all.length; cnt.textContent = ps.length === all.length ? String(all.length) : ps.length + " / " + all.length; }
+  document.querySelectorAll("[data-lay]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lay === lay));
+  if (!ps.length) {
+    box.innerHTML = `<div class="empty">${!OBX.available ? `<span class="warn">Storage is blocked in this browser.</span> Use Export inside a tool to keep your work.`
+      : all.length ? "No matches." : "No projects yet."}</div>`;
+    return;
+  }
+  box.innerHTML = ps.map(p => `<div class="pcard${menuFor === p.id ? " on" : ""}" data-id="${esc(p.id)}" data-tool="${esc(p.tool)}">
+    <a class="open" href="${esc(OBX.url(p.tool, p.id))}">
+      <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24">${GLYPH[p.tool] || ""}</svg></span>
+      <div class="pic" data-tool="${esc(p.tool)}">${p.thumb ? `<img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(thumbFix(p.thumb))}">` : `<span class="ph">No preview yet</span>`}</div>
+      <div class="meta">${renaming === p.id ? `<input class="rn" value="${esc(p.name)}" aria-label="New name">` : `<span class="nm">${esc(p.name)}</span>`}
+        <span class="tl">${esc(SHORT[p.tool])}</span><span class="wh">${esc(ago(p.opened || p.created))}</span></div>
+    </a>
+    <button class="more" aria-label="More actions for ${esc(p.name)}" aria-haspopup="menu" aria-expanded="${menuFor === p.id}">⋮</button>
+    ${menuFor === p.id ? `<div class="menu" role="menu"><button role="menuitem" data-act="open">Open</button><button role="menuitem" data-act="rename">Rename</button>
+      <button role="menuitem" data-act="dup">Duplicate</button><button role="menuitem" data-act="export">Export file</button><button role="menuitem" class="del" data-act="del">Delete</button></div>` : ""}
+  </div>`).join("");
+  const rn = box.querySelector("input.rn");
+  if (rn) {
+    rn.focus(); rn.select();
+    const done = ok => { if (renaming === null) return; const id = renaming; renaming = null; if (ok) OBX.rename(id, rn.value); drawProjects(); };
+    rn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); done(true); } if (e.key === "Escape") done(false); });
+    rn.addEventListener("blur", () => done(true));
+    rn.addEventListener("click", e => e.preventDefault());
+  }
+}
+$("#projects").addEventListener("click", e => {
+  const card = e.target.closest(".pcard"); if (!card) return;
+  const id = card.dataset.id;
+  if (e.target.closest(".more")) { e.preventDefault(); menuFor = menuFor === id ? null : id; drawProjects(); const m = $("#projects").querySelector(`[data-id="${CSS.escape(id)}"] .menu button`); if (m) m.focus(); return; }
+  const act = e.target.closest("[data-act]"); if (!act) return;
+  e.preventDefault(); menuFor = null;
+  const p = OBX.meta(id); if (!p) return drawProjects();
+  if (act.dataset.act === "open") location.href = OBX.url(p.tool, id);
+  else if (act.dataset.act === "rename") { renaming = id; drawProjects(); }
+  else if (act.dataset.act === "dup") { OBX.duplicate(id); drawProjects(); }
+  else if (act.dataset.act === "export") { const f = OBX.exportOne(id); OBX.download(OBX.fileName(p.name), JSON.stringify(f, null, 1)); drawProjects(); }
+  else if (act.dataset.act === "del") {
+    const f = OBX.exportOne(id); OBX.remove(id); drawProjects();
+    toast(`Deleted “${p.name}”.`, 9000, "Undo", () => { OBX.importFile(f); drawProjects(); });
+  }
+});
+document.addEventListener("click", e => { if (menuFor && !e.target.closest(".pcard .menu, .pcard .more")) { menuFor = null; drawProjects(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && menuFor) { menuFor = null; drawProjects(); } });
+$("#q").addEventListener("input", drawProjects);
+$("#ftool").addEventListener("change", drawProjects);
+document.querySelectorAll("[data-lay]").forEach(b => b.onclick = () => { lay = b.dataset.lay; try { localStorage.setItem("obx-home-view", lay); } catch (e) {} drawProjects(); });
+$("#exportall").onclick = () => {
+  const n = OBX.list().length; if (!n) return toast("There are no projects to export yet.");
+  OBX.download(`OpticsBox backup ${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(OBX.exportAll(), null, 1));
+  toast(`Saved ${n} project${n > 1 ? "s" : ""} in one file. Import it here to bring them back.`);
+};
+$("#importbtn").onclick = () => $("#importfile").click();
+$("#importfile").onchange = async e => {
+  let added = 0, bad = 0;
+  for (const f of e.target.files) { try { added += OBX.importFile(JSON.parse(await f.text())).length; } catch (err) { bad++; } }
+  e.target.value = ""; drawProjects();
+  toast(added ? `Imported ${added} project${added > 1 ? "s" : ""}.` + (bad ? ` ${bad} file(s) were not OpticsBox projects.` : "") : "Nothing imported: that is not an OpticsBox project file.");
+};
+let toastTimer = null;
+function toast(msg, ms = 6000, action, fn) {
+  let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, ms);
+  if (action) { const b = document.createElement("button"); b.textContent = action; b.onclick = () => { t.hidden = true; fn(); }; t.appendChild(b); }
+}
+(() => { try { const t = JSON.parse(localStorage.getItem("opticsbox-theme") || "null"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {} })();
+$("#themebtn").onclick = () => {
+  const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem("opticsbox-theme", JSON.stringify(root.dataset.theme)); } catch (e) {}
+};
+// coming back with the browser's Back button shows the current list
+addEventListener("pageshow", drawProjects);
+addEventListener("storage", drawProjects);
+drawTools(); drawProjects();
+
+</script>
+</body>
+</html>
