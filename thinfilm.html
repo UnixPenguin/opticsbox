@@ -1,0 +1,1125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpticsBox · Thin films</title>
+<meta name="description" content="OpticsBox thin-film designer: anti-reflection coatings, dielectric mirrors and bandpass filters with the characteristic-matrix method; spectra, angle dependence, the field inside the stack and every matrix.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M3 9 L11 4 H25 L17 9 Z M17 9 L25 4 V22 L17 27 Z' fill='%23e7edfd' stroke='%23141b26' stroke-width='1.6'/%3E%3Crect x='3' y='9' width='14' height='18' fill='%23fff' stroke='%23141b26' stroke-width='1.6'/%3E%3C/svg%3E">
+<style>
+/* ---------- OBX ui: the look shared by every page (edit shell/obx-ui.css, then run tools/build.py) ---------- */
+/* Paper and ink; colour means light (--light), selection (--accent) or data. A physical view that shows light in the dark
+   (chip Light/3D, RF 3D) sits on a .stage; diagrams sit on the page. Motion only answers an action or shows light moving. */
+:root {
+  --bg: #f4f5f6; --panel: #ffffff; --field: #f6f7f8; --ink: #15181d; --muted: #59606b; --line: #dde0e5; --rail: #b6bcc5;
+  --accent: #1d5fa8; --accent-soft: #e7eef8; --on-accent: #ffffff; --tip-bg: #15181d; --tip-ink: #f4f5f6; --seg: #eceef1; --seg-on: #ffffff;
+  --grid: #eaecef; --good: #11804f; --bad: #c0262d; --light: #2456d6; --shadow: none;
+  --stage: #0c0f14; --stage-line: #232a35; --stage-ink: #d7dde7; --stage-muted: #8c97a8;
+  --r: 8px; --r-s: 6px; --ease: cubic-bezier(.2, .7, .2, 1); --ease-out: cubic-bezier(.16, 1, .3, 1);
+  /* motion scale (after IBM Carbon's "productive" motion: short, decelerating; nothing in the interface over ~300 ms) */
+  --dur-1: .12s; --dur-2: .2s; --dur-3: .28s; --ease-std: cubic-bezier(.2, 0, .38, .9);
+  --ring: color-mix(in srgb, var(--accent) 28%, transparent);
+  --f-display: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --f-head: "STIX Two Text", Cambria, Georgia, serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111317; --panel: #191c21; --field: #20242b; --ink: #e7e9ed; --muted: #9ea6b3; --line: #2c3139; --rail: #464d58;
+  --accent: #8ab6ea; --accent-soft: #1e2b3d; --on-accent: #0f1620; --tip-bg: #e7e9ed; --tip-ink: #111317; --seg: #22262d; --seg-on: #353b45;
+  --grid: #262a31; --good: #4ade80; --bad: #f87171; --light: #6ea8ff; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111317; --panel: #191c21; --field: #20242b; --ink: #e7e9ed; --muted: #9ea6b3; --line: #2c3139; --rail: #464d58;
+  --accent: #8ab6ea; --accent-soft: #1e2b3d; --on-accent: #0f1620; --tip-bg: #e7e9ed; --tip-ink: #111317; --seg: #22262d; --seg-on: #353b45;
+  --grid: #262a31; --good: #4ade80; --bad: #f87171; --light: #6ea8ff; color-scheme: dark }
+/* ---- fonts: the site's own copies in fonts/ (OFL, licences there); a page opened on its own, without the folder,
+   falls back to the same files on Google Fonts, and offline to the system fonts named in --f-* ---- */
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/IBMPlexMono-latin-ext-400.woff2) format('woff2'), url(https://fonts.gstatic.com/s/ibmplexmono/v23/-F63fjptAgt5VM-kVkqdyU8n1iEq129k.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/IBMPlexMono-latin-400.woff2) format('woff2'), url(https://fonts.gstatic.com/s/ibmplexmono/v23/-F63fjptAgt5VM-kVkqdyU8n1i8q1w.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/IBMPlexMono-latin-ext-500.woff2) format('woff2'), url(https://fonts.gstatic.com/s/ibmplexmono/v23/-F6qfjptAgt5VM-kVkqdyU8n3twJwl5FgtIU.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/IBMPlexMono-latin-500.woff2) format('woff2'), url(https://fonts.gstatic.com/s/ibmplexmono/v23/-F6qfjptAgt5VM-kVkqdyU8n3twJwlBFgg.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-greek-italic.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Er02F12Xkf5whdwKf11l0p7uWhf8lJUzXZT2omsvbYRFkM3WD.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-latin-ext-italic.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Er02F12Xkf5whdwKf11l0p7uWhf8lJUzXZT2omsvbYRxkM3WD.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-latin-italic.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Er02F12Xkf5whdwKf11l0p7uWhf8lJUzXZT2omsvbYRJkMw.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p72Mi8_Q.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p7CMi8_Q.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p76Miw.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/STIXTwoText-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p72Mi8_Q.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/STIXTwoText-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p7CMi8_Q.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/STIXTwoText-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p76Miw.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/SourceSans3-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wwaZfrc.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/SourceSans3-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wEaZfrc.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/SourceSans3-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3w8aZQ.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/SourceSans3-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wwaZfrc.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/SourceSans3-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wEaZfrc.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/SourceSans3-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3w8aZQ.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/SourceSans3-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wwaZfrc.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/SourceSans3-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wEaZfrc.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/SourceSans3-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3w8aZQ.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/SourceSans3-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wwaZfrc.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/SourceSans3-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wEaZfrc.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/SourceSans3-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3w8aZQ.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; interpolate-size: allow-keywords; }
+::selection { background: var(--accent-soft); color: var(--ink); }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-display); margin: 0; overflow-x: hidden;
+  padding: 0 max(18px, env(safe-area-inset-right, 0px)) 40px max(18px, env(safe-area-inset-left, 0px)); }
+h1, h2, h3 { font-family: var(--f-head); font-weight: 600; margin: 0; letter-spacing: 0; }
+h2 { font-size: 17px; line-height: 1.3; } h3 { font-size: 15px; }
+
+/* ---- app bar: <header class="top"><a class="logo" href="index.html">svg</a><h1>OpticsBox</h1><div id="obxbar"></div><div class="acts">…</div></header> */
+header.top { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; max-width: none; min-height: 56px; margin: 0 -18px 18px; padding: 9px 18px;
+  background: var(--panel); border-bottom: 1px solid var(--line); }
+header.top .logo, header.top .brand svg { width: 32px; height: 26px; flex: none; display: block; }
+header.top h1 { font-size: 19px; line-height: 1.2; margin: 0; }
+header.top #obxbar { flex: 1 1 320px; min-width: 0; margin: 0; }      /* below ~320 px of room the buttons wrap to a second row, rather than the name squeezing */
+header.top .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+
+/* ---- controls ---- */
+button, .btn { font: 600 14px/1.25 var(--f-display); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); min-height: 34px; padding: 6px 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: border-color var(--dur-1) var(--ease-std), background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std), box-shadow var(--dur-2) var(--ease-std), transform .08s var(--ease-std); }
+button:hover, .btn:hover { border-color: var(--ink); }
+button.primary:hover, .btn.primary:hover { box-shadow: 0 1px 0 var(--line), 0 4px 12px -6px color-mix(in srgb, var(--ink) 45%, transparent); }
+button:active, .btn:active { transform: scale(.975); }
+button:disabled { opacity: .45; cursor: default; transform: none; border-color: var(--line); }
+button.primary, .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+button.icon { min-width: 34px; padding: 6px 8px; font-weight: 500; }
+button:focus-visible, .btn:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, select, textarea { font: 14px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); min-height: 34px; padding: 6px 9px; min-width: 0; transition: border-color var(--dur-1) var(--ease-std), box-shadow var(--dur-2) var(--ease-std); }
+select { font-family: var(--f-display); }
+input[type="checkbox"], input[type="radio"] { min-height: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+input[type="range"] { min-height: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+input:hover, select:hover { border-color: var(--rail); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 0; }
+input.bad { border-color: var(--bad); }
+label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); min-width: 0; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--seg); border: 0; border-radius: var(--r); }
+.seg button { border: 0; background: transparent; color: var(--muted); font-weight: 600; min-height: 28px; padding: 3px 12px; border-radius: var(--r-s); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.seg button { transition: color .15s, background-color .15s; }
+/* sliding highlight: the shell measures the pressed button (--sx --sy --sw --sh) and adds .obx-slide; without it the
+   pressed button keeps its own background, so a seg the shell has not seen still reads correctly */
+.seg.obx-slide { position: relative; }
+.seg.obx-slide::before { content: ""; position: absolute; left: 0; top: 0; width: var(--sw); height: var(--sh); transform: translate(var(--sx), var(--sy));
+  background: var(--seg-on); border-radius: var(--r-s); box-shadow: 0 0 0 1px var(--line); pointer-events: none; }
+.seg.obx-slide.obx-slide-on::before { transition: transform .28s var(--ease-out), width .28s var(--ease-out), height .28s var(--ease-out); }
+.seg.obx-slide > button { position: relative; }
+.seg.obx-slide > button[aria-pressed="true"] { background: transparent; box-shadow: none; }
+.tabs { display: flex; gap: 2px; max-width: 100%; overflow-x: auto; overflow-y: hidden; background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); padding: 8px 14px; margin-bottom: -1px; white-space: nowrap; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+/* sliding underline: the shell measures the selected tab (--tx --tw, colour --tabc) and adds .obx-slide */
+.tabs.obx-slide { position: relative; }
+.tabs.obx-slide::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: var(--tw); transform: translateX(var(--tx)); background: var(--tabc, var(--ink)); border-radius: 2px; pointer-events: none; }
+.tabs.obx-slide.obx-slide-on::after { transition: transform .3s var(--ease-out), width .3s var(--ease-out), background-color .3s; }
+.tabs.obx-slide > button[aria-selected="true"] { border-bottom-color: transparent; }
+
+/* ---- surfaces ---- */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; box-shadow: none; }
+.stage { color-scheme: dark; background: var(--stage); color: var(--stage-ink); border: 1px solid var(--stage-line); border-radius: var(--r); }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 9px 12px 10px; box-shadow: inset 0 2px 0 var(--k, transparent); min-width: 0; }
+.stat .k { font: 400 13px/1.35 var(--f-display); color: var(--muted); }
+.stat .v { font: 500 19px/1.35 var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat .s { font: 400 12.5px/1.35 var(--f-display); color: var(--muted); overflow-wrap: anywhere; }
+summary { cursor: pointer; font: 600 15px var(--f-head); padding: 2px 0; }
+details > summary ~ * { animation: obx-in .22s var(--ease); }
+/* open and close smoothly where the browser can animate to auto height (Chrome 131+); elsewhere it just snaps */
+details::details-content { block-size: 0; overflow: clip; transition: block-size var(--dur-3) var(--ease-out), content-visibility var(--dur-3) allow-discrete; }
+details[open]::details-content { block-size: auto; }
+
+/* ---- tool palettes (components, optics) ---- */
+.tile { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); font: 500 12px/1.2 var(--f-display); color: var(--muted); text-align: center; }
+.tile:hover { color: var(--ink); border-color: var(--ink); }
+
+/* ---- motion ---- */
+@view-transition { navigation: auto; }
+/* page to page: the app bar stays put and only the content cross-fades, quickly (a slow fade reads as lag) */
+header.top { view-transition-name: obx-top; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; animation-timing-function: ease-out; }
+::view-transition-group(obx-top) { animation-duration: .16s; }
+@keyframes obx-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.obx-swap { animation: obx-in .22s var(--ease); }                                     /* add when a view is switched */
+/* page entrance (shell adds .obx-enter once to the top-level panels, with --en = its order) */
+@keyframes obx-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.obx-enter { animation: obx-rise var(--dur-3) var(--ease-out) both; animation-delay: calc(min(var(--en, 0), 8) * 35ms); }
+/* menus and popovers scale in from where they open */
+[role="menu"], [role="listbox"], [role="dialog"]:not(.obx-tour) { animation: obx-pop var(--dur-2) var(--ease-out) both; transform-origin: top center; }
+@keyframes obx-pop { from { opacity: 0; transform: scale(.97) translateY(-2px); } to { opacity: 1; transform: none; } }
+@keyframes obx-flow { to { stroke-dashoffset: -28; } }
+.obx-flow { fill: none; stroke: var(--light); stroke-linecap: round; stroke-dasharray: 5 23; animation: obx-flow .9s linear infinite; }   /* light travelling along a copy of a path */
+@media (prefers-reduced-motion: reduce) { .obx-enter { animation: none !important; } *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } .obx-flow { display: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+@media (max-width: 599px) { body { padding-left: 10px; padding-right: 10px; } header.top { margin: 0 -10px 12px; padding: 8px 10px; min-height: 0; gap: 6px 10px; } }
+/* ---------- end of OBX ui ---------- */
+/* page layout and drawings; the shared look comes from shell/obx-ui.css above */
+header.top, main { max-width: 1400px; margin-left: auto; margin-right: auto; }
+header.top { margin: 0 -18px 18px; max-width: none; }
+@media (max-width: 599px) { header.top { margin: 0 -10px 12px; } }
+@media (max-width: 599px) { header.top #obxbar { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: nowrap; } header.top #obxbar .obx-tool, header.top #obxbar .obx-tool + .obx-sep { display: none; } header.top #obxbar .obx-name { flex: 1; width: 0; min-width: 0; text-overflow: ellipsis; } header.top .acts { flex-wrap: nowrap; gap: 6px; } }
+.top .logo { color: inherit; }
+main { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 999px) { main { grid-template-columns: minmax(0, 1fr); } }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.panel h2 { margin-bottom: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+.row label { flex: 1 1 120px; }
+.note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.note.bad { color: var(--bad); }
+/* the stack: one row per layer, from the light's side down to the substrate */
+.media { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.layers { display: flex; flex-direction: column; margin: 12px 0 8px; max-height: 470px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.lhead, .lrow { display: grid; grid-template-columns: 26px minmax(0, 1fr) 78px 64px 58px; gap: 6px; align-items: center; padding: 5px 8px; }
+.lhead { font-size: 12px; color: var(--muted); background: var(--field); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; }
+.lrow { border-top: 1px solid var(--line); transition: background-color .15s; }
+.lrow.new { animation: obx-in .25s var(--ease-out) both; animation-delay: calc(var(--n, 0) * 18ms); }
+.lrow:first-of-type { border-top: 0; }
+.lrow:hover, .lrow.hl { background: var(--field); }
+.lrow .ix { font: 500 12px var(--f-mono); color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.lrow .ix i { width: 8px; height: 14px; border-radius: 2px; background: var(--sw, var(--rail)); flex: none; }
+.lrow select, .lrow input { min-height: 30px; padding: 4px 6px; font-size: 13px; width: 100%; }
+.lrow .ops { display: flex; gap: 2px; justify-content: flex-end; }
+.lrow .ops button { min-height: 26px; min-width: 22px; padding: 2px 4px; border: 0; background: transparent; color: var(--muted); font-size: 13px; }
+.lrow .ops button:hover { color: var(--ink); background: var(--panel); }
+.lrow .ops button.x:hover { color: var(--bad); }
+.lrow .cust { grid-column: 2 / -1; display: flex; gap: 6px; }
+.lrow .cust label { flex-direction: row; align-items: center; gap: 6px; font-size: 12px; }
+.lrow .cust input { width: 80px; }
+.lempty { padding: 14px 12px; color: var(--muted); font-size: 14px; }
+.adds { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.periods { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; padding: 10px; border: 1px dashed var(--line); border-radius: var(--r); font-size: 13px; color: var(--muted); }
+.periods select, .periods input { min-height: 30px; padding: 3px 6px; font-size: 13px; }
+.periods input[type=number] { width: 54px; }
+@media (max-width: 420px) { .lhead, .lrow { grid-template-columns: 22px minmax(0, 1fr) 66px 54px 52px; gap: 4px; padding: 5px 6px; } }
+/* the cross-section: z runs left to right, the field |E|² drawn over the layers */
+#stackbox { position: relative; }
+#stack { display: block; width: 100%; height: 230px; }
+#stack .band { stroke: var(--line); stroke-width: 1; transition: opacity .2s; }
+#stack .band.hl { stroke: var(--accent); stroke-width: 2; }
+#stack .med { fill: var(--field); }
+#stack .lab { font: 500 11px var(--f-mono); fill: var(--muted); }
+#stack .labk { font: 600 12px var(--f-display); fill: var(--ink); }
+#stack .fld { fill: none; stroke: var(--light); stroke-width: 2; stroke-linejoin: round; }
+#stack .fldfill { fill: var(--light); fill-opacity: .12; stroke: none; }
+#stack .ray { fill: none; stroke: var(--light); stroke-width: 2; stroke-linecap: round; }
+#stack .rayr { fill: none; stroke: var(--light); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 5 4; }
+#stack .flow { fill: none; stroke: var(--panel); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 3 17; animation: obx-flow2 1.2s linear infinite; }
+@keyframes obx-flow2 { to { stroke-dashoffset: -20; } }
+#stack .axis { stroke: var(--rail); stroke-width: 1; }
+#stack .draw { stroke-dasharray: 1 1; animation: fld-draw 1s var(--ease-out) both; }
+@keyframes fld-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { #stack .flow { display: none; } }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--c); vertical-align: middle; margin-right: 5px; }
+.legend i.d { border-top-style: dashed; }
+/* charts */
+.charthead { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+.charthead .tabs { flex: 1; min-width: 0; }
+.chartwrap { position: relative; }
+.chart { display: block; width: 100%; height: 300px; touch-action: pan-y; }
+.chart .grid { stroke: var(--grid); stroke-width: 1; }
+.chart .ax { font: 11px var(--f-mono); fill: var(--muted); }
+.chart .axt { font: 12px var(--f-display); fill: var(--muted); }
+.chart .cR { fill: none; stroke: var(--light); stroke-width: 2; stroke-linejoin: round; }
+.chart .cT { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; opacity: .75; }
+.chart .cA { fill: none; stroke: var(--bad); stroke-width: 1.5; stroke-linejoin: round; }
+.chart .dash { stroke-dasharray: 6 4; }
+.chart .thin { stroke-width: 1.3; opacity: .8; }
+.chart .mark { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .marklbl { font: 500 11px var(--f-mono); fill: var(--accent); }
+.chart .cross { stroke: var(--ink); stroke-width: 1; opacity: .35; }
+.chart .dot { stroke: var(--panel); stroke-width: 1.5; }
+.chart path.cR, .chart path.cT, .chart path.cA { transition: d .35s var(--ease-out); }
+.readout { position: absolute; pointer-events: none; top: 8px; padding: 6px 9px; background: var(--tip-bg); color: var(--tip-ink); border-radius: var(--r-s); font: 12px/1.45 var(--f-mono); white-space: nowrap; opacity: 0; transition: opacity .12s; }
+.readout.on { opacity: 1; }
+.chartopts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin-top: 10px; }
+.chartopts label { flex: 0 1 110px; }
+/* matrices / python / checks */
+.mats { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.mcard { border: 1px solid var(--line); border-radius: var(--r-s); padding: 9px 11px; font-size: 13px; min-width: 0; }
+.mcard.sys { box-shadow: inset 0 2px 0 var(--light); }
+.mcard h3 { font: 600 14px var(--f-head); margin-bottom: 4px; display: flex; gap: 8px; align-items: baseline; }
+.mcard h3 span { color: var(--muted); font: 400 12px var(--f-display); }
+.mcard .kv { color: var(--muted); font: 12px/1.5 var(--f-mono); overflow-wrap: anywhere; }
+table.m { border-collapse: collapse; margin: 6px 0 2px; font: 12px var(--f-mono); }
+table.m td { padding: 2px 8px; border-left: 1px solid var(--rail); border-right: 1px solid var(--rail); white-space: nowrap; }
+table.m td + td { border-left: 0; }
+table.m td:first-child { border-right: 0; }
+.formula { font: 13px/1.6 var(--f-head); background: var(--field); border-radius: var(--r-s); padding: 8px 12px; margin-bottom: 10px; }
+pre.py { font: 12.5px/1.5 var(--f-mono); background: var(--field); border-radius: var(--r-s); padding: 12px; overflow: auto; margin: 0; max-height: 420px; }
+#checks { list-style: none; padding: 0; margin: 0; font-size: 13.5px; }
+#checks li { padding: 5px 0; border-top: 1px solid var(--line); }
+#checks b.ok { color: var(--good); } #checks b.no { color: var(--bad); }
+#checks code { color: var(--muted); font: 12px var(--f-mono); }
+.cites { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; padding-left: 18px; }
+.cites li { margin: 2px 0; }
+.statrow { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.statrow .stat { --k: var(--rail); }
+.statrow .stat.r { --k: var(--light); }
+.statrow .stat.t { --k: var(--ink); }
+.statrow .stat.a { --k: var(--bad); }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="index.html" aria-label="OpticsBox home"><svg class="logo" viewBox="0 0 40 32" aria-hidden="true">
+    <path d="M3 9 L11 4 H25 L17 9 Z M17 9 L25 4 V22 L17 27 Z" fill="var(--field)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
+    <rect x="3" y="9" width="14" height="18" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M21 15 C24 9 26 9 28.5 15 S33 21 35.5 15 S38 11 39 12" fill="none" stroke="var(--light)" stroke-width="2" stroke-linecap="round"/>
+  </svg></a>
+  <h1>OpticsBox</h1>
+  <div id="obxbar"></div>
+  <div class="acts"><button type="button" id="guidebtn" title="Restart the walkthrough" hidden>Guide</button><button type="button" id="themebtn" class="icon" aria-label="Switch between the light and dark theme">◐</button></div>
+</header>
+<main>
+<div class="col">
+  <section class="panel" id="p-stack">
+    <h2>Stack</h2>
+    <div class="media">
+      <label data-tip="The medium the light arrives from (semi-infinite).">light comes from<select id="inc"></select></label>
+      <label data-tip="The substrate, taken as semi-infinite: its back surface is ignored.">substrate<select id="sub"></select></label>
+    </div>
+    <div class="row" id="subcust" hidden style="margin-top:8px">
+      <label>substrate n<input type="number" step="0.01" id="subn"></label><label>substrate k<input type="number" step="0.001" min="0" id="subk"></label>
+    </div>
+    <div class="layers" id="layers" aria-label="Layers, from the light's side to the substrate"></div>
+    <div class="adds">
+      <button type="button" id="addlayer">+ Layer</button>
+      <button type="button" id="clear" title="Remove every layer">Clear</button>
+      <span style="flex:1"></span>
+      <span class="note" id="totald" style="margin:0"></span>
+    </div>
+    <div class="periods" id="periods">
+      Add quarter-wave pairs
+      <select id="perH" aria-label="High-index material"></select><select id="perL" aria-label="Low-index material"></select>
+      × <input type="number" id="perN" min="1" max="40" value="4" aria-label="Number of pairs">
+      <label style="flex-direction:row;align-items:center;gap:5px;font-size:13px"><input type="checkbox" id="perCap" checked>+ H on top</label>
+      <button type="button" id="addper">Add (HL)ⁿ</button>
+    </div>
+  </section>
+  <section class="panel" id="p-light">
+    <h2>Light</h2>
+    <div class="row">
+      <label data-tip="Design wavelength: quarter-waves, the matrices and the numbers below are at this wavelength.">design λ₀ (nm)<input type="number" id="lam0" min="150" max="10000" step="1"></label>
+      <label data-tip="Angle of incidence in the first medium.">angle θ₀ (°)<input type="number" id="aoi" min="0" max="89.9" step="1"></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="seg" role="group" aria-label="Polarisation" id="polseg"><button data-pol="s" aria-pressed="false">s (TE)</button><button data-pol="p" aria-pressed="false">p (TM)</button><button data-pol="avg" aria-pressed="false">Unpolarised</button></div>
+    </div>
+    <input type="range" id="aoislider" min="0" max="89" step="0.5" aria-label="Angle of incidence" style="width:100%;margin-top:12px">
+  </section>
+</div>
+<div class="col">
+  <section class="panel" id="p-view">
+    <div class="charthead"><h2 style="margin:0">Inside the stack</h2><span class="note" style="margin:0" id="fieldnote"></span></div>
+    <div id="stackbox"><svg id="stack" viewBox="0 0 800 230" preserveAspectRatio="none" role="img" aria-label="The layers to scale, with the light's intensity inside them"></svg></div>
+    <div class="legend"><span><i style="--c:var(--light)"></i>|E|² relative to the incoming light</span><span>layers to scale; darker = higher index</span></div>
+    <div class="stats statrow" id="stats" style="margin-top:14px"></div>
+  </section>
+  <section class="panel" id="p-chart">
+    <div class="charthead">
+      <div class="tabs" role="tablist" aria-label="View" id="viewtabs">
+        <button role="tab" data-view="spec" aria-selected="false">Spectrum</button>
+        <button role="tab" data-view="angle" aria-selected="false">Angle</button>
+        <button role="tab" data-view="mat" aria-selected="false">Matrices</button>
+        <button role="tab" data-view="py" aria-selected="false">Python</button>
+        <button role="tab" data-view="checks" aria-selected="false" id="checksum">Checks</button>
+      </div>
+    </div>
+    <div id="v-plot">
+      <div class="chartwrap"><svg class="chart" id="chart" role="img" aria-label="Reflectance and transmittance"></svg><div class="readout" id="readout"></div></div>
+      <div class="legend" id="clegend"></div>
+      <div class="chartopts" id="specopts">
+        <label>from (nm)<input type="number" id="lmin" step="10"></label><label>to (nm)<input type="number" id="lmax" step="10"></label>
+        <div class="seg" role="group" aria-label="Scale" id="scaleseg"><button data-scale="lin" aria-pressed="false">%</button><button data-scale="db" aria-pressed="false">dB</button></div>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="showA">absorptance A</label>
+      </div>
+    </div>
+    <div id="v-mat" hidden></div>
+    <div id="v-py" hidden><p class="note" style="margin:0 0 8px">Needs <code>opticsbox_thinfilm.py</code> (same maths, same materials) next to the script.</p><pre class="py" id="pycode"></pre></div>
+    <div id="v-checks" hidden><ul id="checks"></ul>
+      <ol class="cites">
+        <li>Characteristic matrix, admittances, R, T and A: H. A. Macleod, <i>Thin-Film Optical Filters</i>, ch. 2 (N = n − ik, fields e<sup>i(ωt − kz)</sup>, the site's e<sup>−jβL</sup>).</li>
+        <li>Fused silica: I. H. Malitson, J. Opt. Soc. Am. 55, 1205 (1965). MgF₂ (ordinary): M. J. Dodge, Appl. Opt. 23, 1980 (1984). N-BK7: SCHOTT Zemax catalog 2017-01-20b.</li>
+        <li>HfO₂ film: M. F. Al-Kuhaili, Opt. Mater. 27, 383 (2004), Cauchy fit. Ta₂O₅ film: two-term Cauchy through Gao, Lemarchand &amp; Lequime, Opt. Express 20, 15734 (2012) at 550 and 1064 nm. TiO₂ film: two-term Cauchy through Sarkar et al., ACS AMI 11, 13752 (2019) at 550 and 1064 nm (within 0.2 % at 633 nm). Film indices depend on how they are deposited.</li>
+        <li>All from refractiveindex.info. Absorption of the dielectrics is taken as zero; use "custom" for n and k of your own.</li>
+      </ol></div>
+  </section>
+</div>
+</main>
+<script id="obx-main">
+// ---------- OBX shell: projects, header, guided examples (shared; edit shell/obx-shell.js, then run tools/build.py) ----------
+// Every page carries an identical copy of this block inside its main script (so a page saved on its own still works).
+// Projects live in localStorage: "obx-projects" is the index [{id, tool, name, created, opened, thumb}], and
+// "obx-p:<id>" holds each project's data (whatever the tool saves). Everything is wrapped in try/catch, so the pages
+// still work, without saving, when storage is blocked.
+const OBX = (() => {
+  const TOOLS = {
+    chip: {name: "PIC designer", page: "OpticsBox.html", icon: "▭", group: "pic"},
+    rfchip: {name: "RF → chip designer", page: "rfchip.html", icon: "⇄", group: "pic"},
+    rflink: {name: "Laser-to-chip RF link", page: "rflink.html", icon: "∿", group: "pic"},
+    // free-space optics: learning tools, like the two RF pages; the home page puts PIC designer first on its own
+    beams: {name: "Beams & cavities", page: "beams.html", icon: "◎", group: "fso"},
+    align: {name: "Alignment", page: "align.html", icon: "⌖", group: "fso"},
+    film: {name: "Thin films", page: "thinfilm.html", icon: "≡", group: "fso"},
+    lattice: {name: "Lattice explorer", page: "lattice.html", icon: "⬡", group: "fso", soon: true},     // soon: "coming soon", not published
+  };
+  const live = k => !!TOOLS[k] && !TOOLS[k].soon && !TOOLS[k].hidden;
+  const IDX = "obx-projects", KEY = id => "obx-p:" + id, CUR = tool => "obx-current-" + tool;
+  let ok = true;
+  const ls = {
+    get(k) { try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { ok = false; return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+  try { const t = "obx-test"; localStorage.setItem(t, "1"); localStorage.removeItem(t); } catch (e) { ok = false; }
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const list = () => { const a = ls.get(IDX); return Array.isArray(a) ? a.filter(p => p && p.id && TOOLS[p.tool]) : []; };
+  const setList = a => ls.set(IDX, a);
+  const meta = id => list().find(p => p.id === id) || null;
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function create(tool, name, data, thumb) {
+    const id = newId(), now = Date.now();
+    ls.set(KEY(id), data);
+    setList([{id, tool, name: name || "Untitled", created: now, opened: now, thumb: thumb || ""}, ...list()]);
+    return id;
+  }
+  function patch(id, f) { const a = list(), p = a.find(q => q.id === id); if (!p) return null; f(p); setList(a); return p; }
+  const api = {
+    TOOLS, esc, live,
+    get available() { return ok; },
+    list, meta,
+    load: id => ls.get(KEY(id)),
+    create,
+    save(id, data, thumb) { if (!id) return; ls.set(KEY(id), data); patch(id, p => { p.opened = Date.now(); if (thumb != null) p.thumb = thumb; }); },
+    rename(id, name) { name = String(name || "").trim().slice(0, 120); if (name) patch(id, p => p.name = name); },
+    touch(id) { patch(id, p => p.opened = Date.now()); },
+    duplicate(id) { const p = meta(id); if (!p) return null; return create(p.tool, p.name + " (copy)", ls.get(KEY(id)), p.thumb); },
+    remove(id) { ls.del(KEY(id)); setList(list().filter(p => p.id !== id)); },
+    url: (tool, id, extra) => TOOLS[tool].page + (id ? "?p=" + encodeURIComponent(id) : "") + (extra || ""),
+    // ---- files: one project, or all of them as a backup ----
+    exportOne(id) { const p = meta(id); return p && {format: "opticsbox-project", version: 1, project: {...p, data: ls.get(KEY(id))}}; },
+    exportAll() { return {format: "opticsbox-backup", version: 1, saved: new Date().toISOString(), projects: list().map(p => ({...p, data: ls.get(KEY(p.id))}))}; },
+    importFile(obj) {      // returns the ids of the projects added (always as new projects, nothing is overwritten)
+      const items = obj && obj.format === "opticsbox-project" ? [obj.project] : obj && obj.format === "opticsbox-backup" && Array.isArray(obj.projects) ? obj.projects : null;
+      if (!items) throw new Error("This is not an OpticsBox project file.");
+      const ids = [];
+      for (const it of items.slice().reverse()) if (it && TOOLS[it.tool] && it.data != null) {
+        const id = create(it.tool, it.name, it.data, typeof it.thumb === "string" && it.thumb.length < 60000 ? it.thumb : "");
+        ids.push(id);
+      }
+      return ids;
+    },
+    download(name, text, type = "application/json") {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    },
+    fileName: (name, ext = ".json") => (String(name || "project").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "project") + ext,
+    // A page opened inside a frame (claude.ai) or saved as a single file has no landing page next to it.
+    get home() { try { return window.top === window && !window.OBX_START; } catch (e) { return false; } },
+    // ---- opening a page: which project? ----
+    // ?p=<id> opens that project; ?new=<template> (or ?new=blank) makes a new one; otherwise the tool's last project.
+    // opts.template(tid) → {name, data} | null, opts.blank() → {name, data}, opts.incoming() → {name, data} | null
+    // (e.g. a share link), opts.legacy() → {name, data} | null (state saved before projects existed).
+    boot(tool, opts) {
+      const q = new URLSearchParams(location.search);
+      let id = null, made = null, tid = null;
+      const make = (src, t) => { made = src; tid = t || null; id = create(tool, src.name, src.data, ""); };
+      const inc = opts.incoming && opts.incoming();
+      if (inc) make(inc);
+      else if (q.get("new")) { tid = q.get("new"); make((tid !== "blank" && opts.template && opts.template(tid)) || opts.blank(), tid); }
+      else if (q.get("p") && meta(q.get("p")) && ls.get(KEY(q.get("p"))) != null) id = q.get("p");
+      else {
+        const cur = ls.get(CUR(tool));
+        if (cur && meta(cur) && ls.get(KEY(cur)) != null) id = cur;
+        else { const old = opts.legacy && opts.legacy(); make(old || opts.blank()); }
+      }
+      ls.set(CUR(tool), id); api.touch(id);
+      if (ok && (q.get("p") !== id || q.get("new"))) { try { history.replaceState(null, "", location.pathname + "?p=" + encodeURIComponent(id)); } catch (e) {} }
+      return {id, data: made ? made.data : ls.get(KEY(id)), isNew: !!made, template: tid};
+    },
+    // ---- header: home link, tool name, editable project name, export ----
+    header(el, tool, id, onExport) {
+      if (!el) return;
+      const p = meta(id), T = TOOLS[tool];
+      el.classList.add("obx-bar");
+      el.innerHTML = (api.home ? `<a class="obx-home" href="index.html" title="All tools and projects">⌂ Home</a><span class="obx-sep" aria-hidden="true">›</span>` : "") +
+        `<span class="obx-tool">${esc(T.name)}</span><span class="obx-sep" aria-hidden="true">›</span>` +
+        `<input class="obx-name" aria-label="Project name" maxlength="120" value="${esc(p ? p.name : "Untitled")}">` +
+        `<button type="button" class="obx-exp" title="Save this project as a .json file (open it again from the OpticsBox home page)">Export</button>` +
+        (ok ? "" : `<span class="obx-warn" title="The browser is blocking storage, so nothing is kept after you close the page. Use Export.">not saved</span>`);
+      const inp = el.querySelector(".obx-name");
+      inp.addEventListener("change", () => { api.rename(id, inp.value); const m = meta(id); if (m) inp.value = m.name; });
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });
+      el.querySelector(".obx-exp").onclick = () => { if (onExport) return onExport(); const f = api.exportOne(id); if (f) api.download(api.fileName(f.project.name), JSON.stringify(f, null, 1)); };
+    },
+    // ---- guided examples: {name, steps: [{text, el?: selector to highlight, act?: fn, actLabel?, enter?: fn run when the step shows}]} ----
+    // Next runs a step's "Show me" change if it hasn't been made yet, so later steps can rely on it (each change runs once).
+    tour(guide) {
+      api.endTour();
+      let i = 0;
+      const done = new Set();
+      const box = document.createElement("div"); box.className = "obx-tour"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Guided example: " + guide.name);
+      document.body.appendChild(box);
+      const clear = () => document.querySelectorAll(".obx-hl").forEach(e => e.classList.remove("obx-hl"));
+      const run = k => { const s = guide.steps[k]; if (!s.act || done.has(k)) return; done.add(k); try { s.act(); } catch (e) { console.error(e); } };
+      const show = () => {
+        const s = guide.steps[i], last = i === guide.steps.length - 1; clear();
+        box.innerHTML = `<div class="obx-tour-h"><b>${esc(guide.name)}</b><span>${i + 1} / ${guide.steps.length}</span><button type="button" class="obx-x" aria-label="Close the walkthrough">✕</button></div>
+          <div class="obx-tour-t" aria-live="polite">${s.text}</div>
+          <div class="obx-tour-b">${s.act ? `<button type="button" class="obx-act" ${done.has(i) ? "disabled" : ""}>${done.has(i) ? "Done ✓" : esc(s.actLabel || "Show me")}</button>` : ""}<span style="flex:1"></span>
+          <button type="button" class="obx-back" ${i ? "" : "disabled"}>Back</button><button type="button" class="obx-next primary" title="${s.act && !done.has(i) ? "Makes this step's change, then goes on" : ""}">${last ? "Done" : s.act && !done.has(i) ? "Apply & next" : "Next"}</button></div>`;
+        box.querySelector(".obx-x").onclick = api.endTour;
+        box.querySelector(".obx-back").onclick = () => { if (i) { i--; show(); } };
+        box.querySelector(".obx-next").onclick = () => { run(i); if (!last) { i++; show(); } else api.endTour(); };
+        const a = box.querySelector(".obx-act"); if (a) a.onclick = () => { run(i); a.textContent = "Done ✓"; a.disabled = true; const n = box.querySelector(".obx-next"); if (!last) n.textContent = "Next"; n.focus({preventScroll: true}); };
+        if (s.enter) { try { s.enter(); } catch (e) { console.error(e); } }      // e.g. switch to the tab the step talks about
+        const t = s.el && document.querySelector(s.el);
+        // on a phone the box covers the bottom of the screen, so bring the highlighted part to the middle
+        if (t) { t.classList.add("obx-hl"); try { t.scrollIntoView({block: innerWidth < 700 ? "center" : "nearest", behavior: "smooth"}); } catch (e) {} }
+        box.querySelector(".obx-next").focus({preventScroll: true});      // keep the keyboard in the box after the rebuild
+      };
+      const onKey = e => { if (e.key === "Escape") api.endTour(); };
+      document.addEventListener("keydown", onKey);
+      api.endTour = () => { clear(); box.remove(); document.removeEventListener("keydown", onKey); api.endTour = () => {}; };
+      show();
+    },
+    endTour() {},
+    // ---- Learn mode (home page switch, off by default): guided examples start their walkthrough on opening only when it
+    // is on; otherwise the page's Guide button gets a short pulse so the walkthrough is one click away ----
+    get learn() { return ls.get("obx-learn") === true; },
+    set learn(v) { ls.set("obx-learn", !!v); },
+    autoTour(start) {
+      if (api.learn) return start();
+      const b = document.getElementById("guidebtn"); if (!b) return;
+      b.classList.remove("obx-nudge"); void b.offsetWidth; b.classList.add("obx-nudge");
+      b.addEventListener("animationend", () => b.classList.remove("obx-nudge"), {once: true});
+    },
+  };
+  const css = document.createElement("style");
+  // Look: the header is a plain breadcrumb and the walkthrough a bordered card; colours come from each page's tokens.
+  css.textContent = `.obx-bar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 14px; color: var(--muted); min-width: 0; max-width: 100%; }
+.obx-bar .obx-home { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--rail); text-underline-offset: 3px; padding: 2px 4px 2px 0; }
+.obx-bar .obx-home:hover { color: var(--accent); text-decoration-color: currentColor; }
+.obx-bar .obx-tool { padding: 0 2px; white-space: nowrap; }
+.obx-bar .obx-sep { opacity: .55; }
+.obx-bar .obx-name { font: 600 14px/1.3 var(--f-display); color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 3px 6px; width: min(240px, 52vw); }
+.obx-bar .obx-name:hover { border-color: var(--line); background: var(--panel); }
+.obx-bar .obx-name:focus { border-color: var(--accent); background: var(--panel); outline: none; }
+.obx-bar .obx-exp { font-size: 13px; padding: 2px 10px; border-radius: 4px; }
+.obx-bar .obx-warn { color: var(--bad); font-size: 13px; padding: 0 6px; }
+header.top .brand div:has(> h1) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+@media (max-width: 599px) { header.top:has(.obx-bar) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.obx-hl { outline: 2px solid var(--accent) !important; outline-offset: 3px; border-radius: 3px; }
+@media (max-width: 520px) { .obx-bar .obx-tool { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; } }
+.obx-tour { position: fixed; z-index: 90; right: 16px; bottom: 16px; width: min(380px, calc(100vw - 32px)); color: var(--ink); overflow: hidden;
+  background: var(--panel); border: 1px solid var(--ink); border-radius: 8px; padding: 14px 16px 13px; font: 15px/1.5 var(--f-display);
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / .45); animation: obx-tour-in .34s var(--ease-out); }
+@keyframes obx-tour-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+.obx-tour-t { animation: obx-in .25s var(--ease-out); }
+.obx-tour-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.obx-tour-h b { flex: 1; font: 600 15px/1.35 var(--f-head); }
+.obx-tour-h span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.obx-tour .obx-x { border: 0; background: transparent; color: var(--muted); padding: 2px 6px; }
+.obx-tour .obx-x:hover { color: var(--ink); background: var(--field); }
+.obx-tour-t { margin-bottom: 12px; } .obx-tour-t b { color: var(--accent); }
+.obx-tour-b { display: flex; gap: 6px; align-items: center; }
+.obx-tour-b button { border-radius: 4px; }
+.obx-tour-b button:disabled { opacity: .5; cursor: default; }
+@keyframes obx-nudge { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 4px var(--accent-soft), 0 0 0 5px var(--accent); } }
+.obx-nudge { animation: obx-nudge 1.1s var(--ease-out) .5s 2; border-color: var(--accent); }`;
+  document.head.appendChild(css);
+  // Sliding highlight under the pressed button of every .seg (CSS in obx-ui.css). Pages only set aria-pressed; this
+  // follows those changes, re-measures after clicks, resizes and font loading, and leaves hidden or empty segs alone.
+  const segPill = seg => {
+    const on = seg.querySelector(':scope > button[aria-pressed="true"]');
+    if (!on || !on.offsetWidth) { seg.classList.remove("obx-slide", "obx-slide-on"); return; }
+    const first = !seg.classList.contains("obx-slide");
+    seg.classList.add("obx-slide");      // positioned first, so the offsets below are measured from the seg itself
+    for (const [k, v] of [["--sx", on.offsetLeft], ["--sy", on.offsetTop], ["--sw", on.offsetWidth], ["--sh", on.offsetHeight]]) seg.style.setProperty(k, v + "px");
+    if (first) requestAnimationFrame(() => requestAnimationFrame(() => seg.classList.add("obx-slide-on")));
+  };
+  // the same for tab bars: the underline under the selected tab slides (in the tab's family colour, --fam, when it has one)
+  const tabPill = bar => {
+    const on = bar.querySelector(':scope > button[aria-selected="true"]');
+    if (!on || !on.offsetWidth) { bar.classList.remove("obx-slide", "obx-slide-on"); return; }
+    const first = !bar.classList.contains("obx-slide");
+    bar.classList.add("obx-slide");
+    bar.style.setProperty("--tx", on.offsetLeft + "px"); bar.style.setProperty("--tw", on.offsetWidth + "px");
+    bar.style.setProperty("--tabc", getComputedStyle(on).getPropertyValue("--fam").trim() || "var(--ink)");
+    if (first) requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add("obx-slide-on")));
+  };
+  const segAll = () => { document.querySelectorAll(".seg").forEach(segPill); document.querySelectorAll(".tabs").forEach(tabPill); };
+  let segQueued = false;
+  const segSoon = () => { if (segQueued) return; segQueued = true; requestAnimationFrame(() => { segQueued = false; segAll(); }); };
+  try {
+    // aria-pressed changes, or a seg whose buttons were replaced (childList on the .seg itself; big redraws elsewhere are skipped cheaply)
+    new MutationObserver(ms => { for (const m of ms) { const t = m.target; if (m.type === "childList" ? t.classList && (t.classList.contains("seg") || t.classList.contains("tabs")) : t.closest && t.closest(".seg, .tabs")) { segSoon(); return; } } })
+      .observe(document.documentElement, {subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed", "aria-selected"]});
+  } catch (e) {}
+  addEventListener("click", segSoon, true); addEventListener("keyup", segSoon, true); addEventListener("resize", segSoon);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", segSoon); else segSoon();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(segSoon).catch(() => {});
+  // entrance, once per page load: the page's top-level panels rise in, a few at a time (CSS .obx-enter; off with reduced motion)
+  const enter = () => {
+    const ps = [...document.querySelectorAll(".panel, .stage")].filter(p => !p.parentElement.closest(".panel, .stage") && p.offsetParent !== null).slice(0, 12);
+    ps.forEach((p, i) => { p.style.setProperty("--en", i); p.classList.add("obx-enter"); p.addEventListener("animationend", function done(e) { if (e.target !== p) return; p.classList.remove("obx-enter"); p.removeEventListener("animationend", done); }); });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => requestAnimationFrame(enter)); else requestAnimationFrame(enter);
+  return api;
+})();
+// ---------- end of OBX shell ----------
+// ---------- physics (no DOM) ----------
+// Characteristic-matrix method (Macleod, Thin-Film Optical Filters, ch. 2). Complex numbers are [re, im]. The complex index
+// is N = n − ik (k ≥ 0 absorbs) with fields ∝ e^(i(ωt − kz)), the same sign as the site's e^(−jβL). Admittances are in
+// units of the free-space admittance: η_s = N cosθ, η_p = N / cosθ. For each layer δ = 2π N d cosθ / λ and
+// M = [[cos δ, i sin δ / η], [i η sin δ, cos δ]]; [B, C] = M1 M2 … Mq [1, η_sub]; r = (η0 B − C)/(η0 B + C),
+// T = 4 η0 Re(η_sub) / |η0 B + C|², A = 1 − R − T. Wavelengths in nm, thicknesses in nm. The substrate is semi-infinite.
+const cx = {
+  add: (a, b) => [a[0] + b[0], a[1] + b[1]], sub: (a, b) => [a[0] - b[0], a[1] - b[1]],
+  mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]],
+  div: (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; },
+  sc: (a, s) => [a[0] * s, a[1] * s], abs2: a => a[0] * a[0] + a[1] * a[1], abs: a => Math.hypot(a[0], a[1]), conj: a => [a[0], -a[1]],
+  sqrt: a => { const r = Math.hypot(a[0], a[1]); let re = Math.sqrt((r + a[0]) / 2), im = Math.sqrt(Math.max(0, (r - a[0]) / 2)); if (a[1] < 0) im = -im; return [re, im]; },
+  cos: a => [Math.cos(a[0]) * Math.cosh(a[1]), -Math.sin(a[0]) * Math.sinh(a[1])],
+  sin: a => [Math.sin(a[0]) * Math.cosh(a[1]), Math.cos(a[0]) * Math.sinh(a[1])],
+};
+const I = [0, 1];
+// ---- materials: n(λ) with λ in µm; every entry says where its numbers come from ----
+const sell = (B, C) => l => { const l2 = l * l; let s = 1; for (let i = 0; i < B.length; i++) s += B[i] * l2 / (l2 - C[i]); return Math.sqrt(s); };
+const cauchy = (a) => l => a.reduce((s, c, i) => s + c / Math.pow(l, 2 * i), 0);
+const MATS = {
+  air: {name: "Air", short: "air", n: () => 1, range: [0, 1e9], src: "n = 1"},
+  sio2: {name: "SiO₂ (fused silica)", short: "SiO₂", n: sell([0.6961663, 0.4079426, 0.8974794], [0.0684043 ** 2, 0.1162414 ** 2, 9.896161 ** 2]), range: [0.21, 6.7], src: "Malitson 1965, Sellmeier"},
+  bk7: {name: "N-BK7 glass", short: "BK7", n: sell([1.03961212, 0.231792344, 1.01046945], [0.00600069867, 0.0200179144, 103.560653]), range: [0.3, 2.5], src: "SCHOTT 2017, Sellmeier"},
+  mgf2: {name: "MgF₂", short: "MgF₂", n: sell([0.48755108, 0.39875031, 2.3120353], [0.04338408 ** 2, 0.09461442 ** 2, 23.793604 ** 2]), range: [0.2, 7.0], src: "Dodge 1984, ordinary, Sellmeier"},
+  hfo2: {name: "HfO₂ (film)", short: "HfO₂", n: cauchy([1.875, 6.28e-3, 5.80e-4]), range: [0.2, 2.0], src: "Al-Kuhaili 2004, Cauchy"},
+  ta2o5: {name: "Ta₂O₅ (film)", short: "Ta₂O₅", n: cauchy([2.073986, 0.0251910]), range: [0.35, 1.8], src: "Gao 2012 at 550 / 1064 nm, 2-term Cauchy"},
+  tio2: {name: "TiO₂ (film)", short: "TiO₂", n: cauchy([2.038050, 0.0382078]), range: [0.3, 1.69], src: "Sarkar 2019 at 550 / 1064 nm, 2-term Cauchy"},
+  custom: {name: "Custom n, k", short: "n,k", n: () => 1.5, range: [0, 1e9], src: "typed in"},
+};
+// complex index N = n − ik of a material (o: {m, n?, k?} for custom) at λ in nm
+function indexOf(o, lam) {
+  if (!o || !MATS[o.m] || o.m === "custom") return [+(o && o.n) || 1, -Math.abs(+(o && o.k) || 0)];
+  return [MATS[o.m].n(lam / 1000), 0];
+}
+const inRange = (m, lam) => !MATS[m] || (lam / 1000 >= MATS[m].range[0] && lam / 1000 <= MATS[m].range[1]);
+// the angle in each layer from Snell's law (n0 sinθ0 is conserved); returns N cosθ with the branch that decays or carries
+// power forwards (Im(N cosθ) ≤ 0, then Re ≥ 0), and the tilted admittance for the polarisation
+function tilted(N, s0, pol) {
+  const q = cx.sub(cx.mul(N, N), [s0 * s0, 0]);           // (N cosθ)² = N² − (n0 sinθ0)²
+  let nc = cx.sqrt(q);
+  if (nc[1] > 1e-15 || (Math.abs(nc[1]) <= 1e-15 && nc[0] < 0)) nc = cx.sc(nc, -1);
+  const eta = pol === "p" ? cx.div(cx.mul(N, N), nc.some(v => v !== 0) ? nc : [1e-300, 0]) : nc;
+  return {nc, eta};
+}
+// one layer's characteristic matrix; Im δ is clamped at −300 (an opaque layer: e^−300 is nothing), so cos and sin stay finite
+function layerM(N, d, lam, s0, pol) {
+  const {nc, eta} = tilted(N, s0, pol);
+  let dl = cx.sc(nc, 2 * Math.PI * d / lam);
+  if (dl[1] < -300) dl = [dl[0], -300];
+  const c = cx.cos(dl), sn = cx.sin(dl);
+  return {eta, delta: dl, nc, M: [[c, cx.div(cx.mul(I, sn), eta)], [cx.mul(I, cx.mul(eta, sn)), c]]};
+}
+const mv = (M, v) => [cx.add(cx.mul(M[0][0], v[0]), cx.mul(M[0][1], v[1])), cx.add(cx.mul(M[1][0], v[0]), cx.mul(M[1][1], v[1]))];
+const mm = (A, B) => [[cx.add(cx.mul(A[0][0], B[0][0]), cx.mul(A[0][1], B[1][0])), cx.add(cx.mul(A[0][0], B[0][1]), cx.mul(A[0][1], B[1][1]))],
+  [cx.add(cx.mul(A[1][0], B[0][0]), cx.mul(A[1][1], B[1][0])), cx.add(cx.mul(A[1][0], B[0][1]), cx.mul(A[1][1], B[1][1]))]];
+// The stack in plain numbers: n0 (real, incident medium), layers [{N: [n, −k], d}], Ns (substrate), λ (nm), θ0 (deg), pol "s" | "p".
+// [B, C] is rescaled after every layer (r does not care; T keeps the scale in logS), so thick absorbing stacks never overflow.
+function solveStack(n0, layers, Ns, lam, aoiDeg, pol) {
+  const s0 = n0 * Math.sin(aoiDeg * Math.PI / 180);
+  const e0 = tilted([n0, 0], s0, pol).eta, es = tilted(Ns, s0, pol).eta;
+  let v = [[1, 0], es], logS = 0;
+  const Ms = [];
+  for (let j = layers.length - 1; j >= 0; j--) {
+    const L = layerM(layers[j].N, layers[j].d, lam, s0, pol); Ms[j] = L;
+    v = mv(L.M, v); const sc = Math.max(cx.abs(v[0]), cx.abs(v[1])) || 1; v = [cx.sc(v[0], 1 / sc), cx.sc(v[1], 1 / sc)]; logS += Math.log(sc);
+  }
+  const [B, C] = v, den = cx.add(cx.mul(e0, B), C);
+  const r = cx.div(cx.sub(cx.mul(e0, B), C), den);
+  const R = cx.abs2(r);
+  const T = Math.max(0, 4 * e0[0] * es[0] / cx.abs2(den) * Math.exp(-2 * logS));
+  const A = 1 - R - T;
+  return {r, R, T, A: A < 1e-12 ? 0 : A, B, C, logS, e0, es, Ms, Y: cx.div(C, B)};      // rounding below 1e-12 is not absorption
+}
+// unpolarised = mean of s and p powers
+function solveAvg(n0, layers, Ns, lam, aoiDeg) {
+  const s = solveStack(n0, layers, Ns, lam, aoiDeg, "s"), p = solveStack(n0, layers, Ns, lam, aoiDeg, "p");
+  return {s, p, R: (s.R + p.R) / 2, T: (s.T + p.T) / 2, A: (s.A + p.A) / 2};
+}
+// The tangential field |E|² through the stack, relative to the incoming wave, at nz points per layer (s-polarised; at
+// normal incidence s = p). Also 'pre' nm of the incident medium (standing wave of incoming + reflected) and 'post' nm of substrate.
+function fieldProfile(n0, layers, Ns, lam, aoiDeg, pre = 200, post = 150, nz = 40) {
+  const pol = "s", s0 = n0 * Math.sin(aoiDeg * Math.PI / 180), e0 = tilted([n0, 0], s0, pol).eta, es = tilted(Ns, s0, pol);
+  let v = [[1, 0], es.eta], logS = 0;
+  const backs = [];          // [E, H] at the back face of each layer and the scale there
+  for (let j = layers.length - 1; j >= 0; j--) {
+    backs[j] = {v, logS};
+    const L = layerM(layers[j].N, layers[j].d, lam, s0, pol);
+    v = mv(L.M, v); const sc = Math.max(cx.abs(v[0]), cx.abs(v[1])) || 1; v = [cx.sc(v[0], 1 / sc), cx.sc(v[1], 1 / sc)]; logS += Math.log(sc);
+  }
+  const [B, C] = v, Einc = cx.sc(cx.add(cx.mul(e0, B), C), 0.5 / e0[0]), r = cx.div(cx.sub(cx.mul(e0, B), C), cx.add(cx.mul(e0, B), C));
+  const pts = [], k0 = 2 * Math.PI / lam, kz0 = s0 === 0 ? n0 : e0[0];
+  for (let i = 0; i <= nz; i++) {           // incident medium, z from −pre to 0: E = E+ (e^(−ik z) + r e^(ik z))
+    const z = -pre + pre * i / nz, ph = k0 * kz0 * z;
+    const E = cx.add([Math.cos(-ph), Math.sin(-ph)], cx.mul(r, [Math.cos(ph), Math.sin(ph)]));
+    pts.push([z, cx.abs2(E)]);
+  }
+  let z0 = 0;
+  for (let j = 0; j < layers.length; j++) {
+    const {v: vb, logS: lb} = backs[j], d = layers[j].d, f = Math.exp(lb - logS);
+    for (let i = 1; i <= nz; i++) {
+      const t = d * (1 - i / nz);            // distance from the back face
+      const L = layerM(layers[j].N, t, lam, s0, pol), E = mv(L.M, vb)[0];
+      pts.push([z0 + d * i / nz, cx.abs2(cx.div(cx.sc(E, f), Einc))]);
+    }
+    z0 += d;
+  }
+  const ft = Math.exp(-logS);
+  for (let i = 1; i <= nz; i++) {            // substrate: transmitted wave e^(−i k N cosθ z) (decays if absorbing)
+    const z = post * i / nz, ph = cx.sc(cx.mul(I, es.nc), -k0 * z), E = cx.sc([Math.exp(ph[0]) * Math.cos(ph[1]), Math.exp(ph[0]) * Math.sin(ph[1])], ft);
+    pts.push([z0 + z, cx.abs2(cx.div(E, Einc))]);
+  }
+  return {pts, total: z0};
+}
+// A plain stack (as saved) turned into numbers at λ
+function numeric(st, lam) {
+  return {n0: indexOf({m: st.inc}, lam)[0], layers: st.layers.map(l => ({N: indexOf(l, lam), d: +l.d || 0})),
+    Ns: indexOf(st.sub === "custom" ? {m: "custom", n: st.subN, k: st.subK} : {m: st.sub}, lam)};
+}
+const qwave = (o, lam) => lam / (4 * indexOf(o, lam)[0]);            // quarter-wave physical thickness (nm)
+// The two thicknesses of a two-layer AR coat (V-coat) that make R = 0 at λ0, normal incidence: solved numerically
+// (coarse grid over both phases, then refined), so it works for any pair of indices that allows a zero.
+function vcoat(n0, nOut, nIn, ns, lam) {
+  const Rof = (d1, d2) => solveStack(n0, [{N: [nOut, 0], d: d1}, {N: [nIn, 0], d: d2}], [ns, 0], lam, 0, "s").R;
+  let best = [Infinity, 0, 0];
+  const q1 = lam / (2 * nOut), q2 = lam / (2 * nIn);           // one full period of each layer's phase
+  for (let i = 1; i < 120; i++) for (let j = 1; j < 120; j++) { const R = Rof(q1 * i / 120, q2 * j / 120); if (R < best[0]) best = [R, q1 * i / 120, q2 * j / 120]; }
+  let [, a, b] = best, h1 = q1 / 120, h2 = q2 / 120;
+  for (let it = 0; it < 60; it++) {
+    let moved = false;
+    for (const [da, db] of [[h1, 0], [-h1, 0], [0, h2], [0, -h2]]) { const R = Rof(a + da, b + db); if (R < best[0]) { best = [R, a + da, b + db]; a += da; b += db; moved = true; } }
+    if (!moved) { h1 /= 2; h2 /= 2; }
+  }
+  return {d1: a, d2: b, R: best[0]};
+}
+const SELFTESTS = (() => {
+  const close = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
+  const t = [];
+  const add = (name, run) => t.push({name, run});
+  add("bare interface at normal incidence: R = ((n − 1)/(n + 1))²", () => {
+    const n = 1.52, R = solveStack(1, [], [n, 0], 600, 0, "s").R, X = ((n - 1) / (n + 1)) ** 2;
+    return {ok: close(R, X, 1e-12), detail: `${(R * 100).toFixed(4)} %`};
+  });
+  add("oblique interface = Fresnel formulas (s and p)", () => {
+    const n1 = 1, n2 = 1.7, th = 50 * Math.PI / 180, c1 = Math.cos(th), c2 = Math.sqrt(1 - (n1 * Math.sin(th) / n2) ** 2);
+    const Rs = ((n1 * c1 - n2 * c2) / (n1 * c1 + n2 * c2)) ** 2, Rp = ((n2 * c1 - n1 * c2) / (n2 * c1 + n1 * c2)) ** 2;
+    const s = solveStack(n1, [], [n2, 0], 800, 50, "s"), p = solveStack(n1, [], [n2, 0], 800, 50, "p");
+    return {ok: close(s.R, Rs, 1e-12) && close(p.R, Rp, 1e-12) && close(s.R + s.T, 1, 1e-12) && close(p.R + p.T, 1, 1e-12), detail: `Rs ${(Rs * 100).toFixed(3)} %, Rp ${(Rp * 100).toFixed(3)} %`};
+  });
+  add("R_p = 0 at Brewster's angle atan(n2/n1)", () => {
+    const n = 1.5, R = solveStack(1, [], [n, 0], 600, Math.atan(n) * 180 / Math.PI, "p").R;
+    return {ok: R < 1e-24, detail: `Rp = ${R.toExponential(1)} at ${(Math.atan(n) * 180 / Math.PI).toFixed(3)}°`};
+  });
+  add("total internal reflection: R = 1 for s and p (glass → air at 60°)", () => {
+    const s = solveStack(1.5, [], [1, 0], 600, 60, "s"), p = solveStack(1.5, [], [1, 0], 600, 60, "p");
+    return {ok: close(s.R, 1, 1e-12) && close(p.R, 1, 1e-12) && s.T === 0 && p.T === 0, detail: `Rs ${s.R.toFixed(12)}, Rp ${p.R.toFixed(12)}`};
+  });
+  add("quarter-wave AR: R = ((ns − n1²)/(ns + n1²))² at λ0", () => {
+    const n1 = 1.38, ns = 1.52, lam = 550, R = solveStack(1, [{N: [n1, 0], d: lam / (4 * n1)}], [ns, 0], lam, 0, "s").R, X = ((ns - n1 * n1) / (ns + n1 * n1)) ** 2;
+    return {ok: close(R, X, 1e-12), detail: `${(R * 100).toFixed(4)} %`};
+  });
+  add("half-wave layer is absent at λ0", () => {
+    const R = solveStack(1, [{N: [2.1, 0], d: 1064 / (2 * 2.1)}], [1.45, 0], 1064, 0, "s").R, X = ((1.45 - 1) / 2.45) ** 2;
+    return {ok: close(R, X, 1e-12), detail: `${(R * 100).toFixed(4)} %`};
+  });
+  add("(HL)ⁿH mirror: R = ((1 − Y)/(1 + Y))², Y = (nH/nL)^2n · nH²/ns", () => {
+    const nH = 2.1, nL = 1.45, ns = 1.45, lam = 1064, N = 8, L = [];
+    for (let i = 0; i < N; i++) L.push({N: [nH, 0], d: lam / (4 * nH)}, {N: [nL, 0], d: lam / (4 * nL)});
+    L.push({N: [nH, 0], d: lam / (4 * nH)});
+    const R = solveStack(1, L, [ns, 0], lam, 0, "s").R, Y = (nH / nL) ** (2 * N) * nH * nH / ns, X = ((1 - Y) / (1 + Y)) ** 2;
+    return {ok: close(R, X, 1e-12), detail: `${(R * 100).toFixed(6)} %`};
+  });
+  add("lossless stacks: R + T = 1 (random stacks, angles, s and p)", () => {
+    let worst = 0, seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 40; k++) {
+      const L = Array.from({length: 1 + Math.floor(rnd() * 9)}, () => ({N: [1.3 + rnd() * 1.2, 0], d: rnd() * 400}));
+      for (const pol of ["s", "p"]) { const r = solveStack(1, L, [1.4 + rnd(), 0], 400 + rnd() * 800, rnd() * 85, pol); worst = Math.max(worst, Math.abs(r.R + r.T - 1)); }
+    }
+    return {ok: worst < 1e-12, detail: `worst |R + T − 1| = ${worst.toExponential(1)}`};
+  });
+  add("each layer matrix has det = 1", () => {
+    const L = layerM([2.3, -0.05], 137, 633, 0.5, "p"), M = L.M, d = cx.sub(cx.mul(M[0][0], M[1][1]), cx.mul(M[0][1], M[1][0]));
+    return {ok: Math.abs(d[0] - 1) < 1e-12 && Math.abs(d[1]) < 1e-12, detail: `det = ${d[0].toFixed(14)} ${d[1] >= 0 ? "+" : "−"} ${Math.abs(d[1]).toExponential(1)}i`};
+  });
+  add("same T from either side (absorbing layer, normal incidence)", () => {
+    const L = [{N: [1.9, 0], d: 120}, {N: [3, -1.2], d: 15}, {N: [1.46, 0], d: 200}];
+    const a = solveStack(1, L, [1.5, 0], 700, 0, "s"), b = solveStack(1.5, L.slice().reverse(), [1, 0], 700, 0, "s");
+    return {ok: close(a.T, b.T, 1e-12) && Math.abs(a.R - b.R) > 1e-3, detail: `T ${a.T.toFixed(9)} / ${b.T.toFixed(9)}, R ${a.R.toFixed(4)} / ${b.R.toFixed(4)}`};
+  });
+  add("thick absorbing layer: T → 0 and A = 1 − R", () => {
+    const r = solveStack(1, [{N: [0.2, -3.5], d: 5e5}], [1.5, 0], 600, 30, "p");
+    return {ok: r.T < 1e-200 && close(r.A, 1 - r.R, 1e-12) && isFinite(r.R), detail: `R ${(r.R * 100).toFixed(3)} %, A ${(r.A * 100).toFixed(3)} %`};
+  });
+  add("field at the front surface |E|² = |1 + r|²", () => {
+    const L = [{N: [1.38, 0], d: 99.6}], f = fieldProfile(1, L, [1.52, 0], 550, 0), r = solveStack(1, L, [1.52, 0], 550, 0, "s").r;
+    const at0 = f.pts.find(p => p[0] === 0)[1];
+    return {ok: close(at0, cx.abs2(cx.add([1, 0], r)), 1e-10), detail: `${at0.toFixed(8)}`};
+  });
+  add("fused silica n_d = 1.4585 and N-BK7 n_d = 1.5168 at 587.6 nm", () => {
+    const a = MATS.sio2.n(0.5875618), b = MATS.bk7.n(0.5875618);
+    return {ok: Math.abs(a - 1.4585) < 1e-4 && Math.abs(b - 1.5168) < 1e-4, detail: `${a.toFixed(5)}, ${b.toFixed(5)}`};
+  });
+  add("Ta₂O₅ and TiO₂ fits pass through the tabulated points", () => {
+    const ok = Math.abs(MATS.ta2o5.n(0.55) - 2.157262) < 1e-5 && Math.abs(MATS.ta2o5.n(1.064) - 2.096236) < 1e-5 &&
+      Math.abs(MATS.tio2.n(0.55) - 2.164358) < 1e-5 && Math.abs(MATS.tio2.n(1.064) - 2.0718) < 1e-4 && Math.abs(MATS.tio2.n(0.633) - 2.130194) < 0.005;
+    return {ok, detail: `TiO₂ at 633 nm ${MATS.tio2.n(0.633).toFixed(4)} (table 2.1302)`};
+  });
+  add("V-coat solver reaches R ≈ 0", () => { const v = vcoat(1, 1.45, 2.1, 1.45, 1064); return {ok: v.R < 1e-10, detail: `R = ${v.R.toExponential(1)}, d = ${v.d1.toFixed(1)} / ${v.d2.toFixed(1)} nm`}; });
+  return t;
+})();
+// ---------- end of physics ----------
+// ---------- page ----------
+const $ = s => document.querySelector(s), esc = OBX.esc;
+const fmt = (v, p = 4) => !isFinite(v) ? "–" : Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : (+v.toPrecision(p)).toString();
+const cfmt = (z, p = 4) => { const m = Math.hypot(z[0], z[1]), a = Math.abs(z[0]) < 1e-12 * m ? 0 : z[0], b = Math.abs(z[1]) < 1e-12 * m ? 0 : z[1];      // rounding noise shown as 0
+  return b === 0 ? fmt(a, p) : a === 0 ? `${b < 0 ? "−" : ""}${fmt(Math.abs(b), p)}i` : `${fmt(a, p)} ${b < 0 ? "−" : "+"} ${fmt(Math.abs(b), p)}i`; };
+const pct = v => v >= 0.9995 && v < 1 ? (v * 100).toFixed(4) + "%" : v < 1e-4 && v > 0 ? (v * 100).toExponential(1) + "%" : (v * 100).toFixed(2) + "%";
+const defaultState = () => ({inc: "air", sub: "bk7", subN: 1.5, subK: 0, layers: [], lam0: 550, aoi: 0, pol: "avg", lmin: 400, lmax: 800, scale: "lin", showA: false, view: "spec", guide: null});
+function fillDefaults(s) {
+  const d = defaultState(); s = Object.assign(d, s || {});
+  if (!Array.isArray(s.layers)) s.layers = [];
+  s.layers = s.layers.filter(l => l && MATS[l.m]).map(l => ({m: l.m, d: Math.max(0, +l.d || 0), n: +l.n || 1.5, k: Math.max(0, +l.k || 0)}));
+  if (!MATS[s.inc] || s.inc === "custom") s.inc = "air";
+  if (!MATS[s.sub]) s.sub = "bk7";
+  for (const k of ["lam0", "aoi", "lmin", "lmax"]) s[k] = +s[k]; if (!(s.lam0 > 0)) s.lam0 = 550;
+  if (!(s.aoi >= 0 && s.aoi < 90)) s.aoi = 0; if (!(s.lmax > s.lmin && s.lmin > 0)) { s.lmin = s.lam0 * 0.7; s.lmax = s.lam0 * 1.45; }
+  if (!["s", "p", "avg"].includes(s.pol)) s.pol = "avg"; if (!["spec", "angle", "mat", "py", "checks"].includes(s.view)) s.view = "spec";
+  return s;
+}
+const L = (m, d, extra) => Object.assign({m, d}, extra || {});
+const QW = (m, lam, f = 1) => L(m, qwave({m}, lam) * f);
+const pairs = (H, Lo, lam, n, cap) => { const a = []; for (let i = 0; i < n; i++) a.push(QW(H, lam), QW(Lo, lam)); if (cap) a.push(QW(H, lam)); return a; };
+const TEMPLATES = {
+  glass: {name: "Bare glass: Fresnel and Brewster", make: () => ({...defaultState(), sub: "bk7", lam0: 550, view: "angle"})},
+  ar1: {name: "Single-layer AR (MgF₂ on BK7)", make: () => ({...defaultState(), sub: "bk7", lam0: 550, layers: [QW("mgf2", 550)]})},
+  vcoat: {name: "V-coat AR at 1064 nm", make: () => {
+    const lam = 1064, nL = MATS.sio2.n(1.064), nH = MATS.ta2o5.n(1.064), v = vcoat(1, nL, nH, MATS.sio2.n(1.064), lam);
+    return {...defaultState(), sub: "sio2", lam0: lam, lmin: 900, lmax: 1250, scale: "db", layers: [L("sio2", +v.d1.toFixed(2)), L("ta2o5", +v.d2.toFixed(2))]};
+  }},
+  hr: {name: "Quarter-wave mirror (HL)⁸H at 1064 nm", make: () => ({...defaultState(), sub: "sio2", lam0: 1064, lmin: 700, lmax: 1500, layers: pairs("ta2o5", "sio2", 1064, 8, true)})},
+  bandpass: {name: "Fabry–Pérot bandpass filter", make: () => ({...defaultState(), sub: "sio2", lam0: 1550, lmin: 1450, lmax: 1650, layers: [...pairs("ta2o5", "sio2", 1550, 3, true), QW("sio2", 1550, 2), ...pairs("ta2o5", "sio2", 1550, 3, true).reverse()]})},
+  mirror45: {name: "Mirror at 45°: s and p", make: () => ({...defaultState(), sub: "sio2", lam0: 1064, aoi: 45, pol: "avg", lmin: 700, lmax: 1500, layers: pairs("tio2", "sio2", 1064, 6, true)})},
+};
+const boot = OBX.boot("film", {
+  template: id => TEMPLATES[id] ? {name: TEMPLATES[id].name, data: TEMPLATES[id].make()} : null,
+  blank: () => ({name: "Untitled coating", data: defaultState()}),
+});
+const state = fillDefaults(boot.data);
+if (boot.isNew && TEMPLATES[boot.template]) state.guide = boot.template;
+OBX.header($("#obxbar"), "film", boot.id);
+
+// ---------- controls ----------
+const matOpts = (sel, skip, short) => Object.entries(MATS).filter(([k]) => !(skip || []).includes(k)).map(([k, m]) => `<option value="${k}"${k === sel ? " selected" : ""} title="${esc(m.name + " · " + m.src)}">${esc(short && k !== "custom" ? m.short : m.name)}</option>`).join("");
+const shade = (m, lam, o) => { const n = indexOf(o || {m}, lam)[0]; const t = Math.max(0, Math.min(1, (n - 1) / 1.5)); return `color-mix(in srgb, var(--ink) ${Math.round(8 + 50 * t)}%, var(--panel))`; };
+let hlLayer = -1, fresh = true, shownRows = Infinity;      // rows past shownRows are new and fade in
+function drawInputs() {
+  $("#inc").innerHTML = matOpts(state.inc, ["custom", "hfo2", "ta2o5", "tio2"]);
+  $("#sub").innerHTML = matOpts(state.sub, ["air"]);
+  $("#subcust").hidden = state.sub !== "custom"; $("#subn").value = state.subN; $("#subk").value = state.subK;
+  $("#perH").innerHTML = matOpts("ta2o5", ["air", "custom"]); $("#perL").innerHTML = matOpts("sio2", ["air", "custom"]);
+  $("#lam0").value = state.lam0; $("#aoi").value = state.aoi; $("#aoislider").value = state.aoi;
+  $("#lmin").value = state.lmin; $("#lmax").value = state.lmax; $("#showA").checked = state.showA;
+  document.querySelectorAll("[data-pol]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pol === state.pol)));
+  document.querySelectorAll("[data-scale]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.scale === state.scale)));
+  drawLayers();
+}
+function drawLayers() {
+  const box = $("#layers"), lam = state.lam0;
+  box.innerHTML = `<div class="lhead"><span>#</span><span>material</span><span>d (nm)</span><span title="optical thickness in quarter-waves at λ₀">× λ₀/4</span><span></span></div>` +
+    (state.layers.length ? state.layers.map((l, i) => {
+      const q = qwave(l, lam);
+      return `<div class="lrow${i === hlLayer ? " hl" : ""}${i >= shownRows ? " new" : ""}" data-i="${i}" style="--sw:${shade(l.m, lam, l)};--n:${Math.max(0, i - shownRows)}">
+        <span class="ix"><i></i>${i + 1}</span>
+        <select data-f="m" aria-label="Layer ${i + 1} material">${matOpts(l.m, ["air"], true)}</select>
+        <input type="number" data-f="d" min="0" step="1" value="${+(+l.d).toFixed(2)}" aria-label="Layer ${i + 1} thickness in nm">
+        <input type="number" data-f="q" min="0" step="0.25" value="${+(l.d / q).toFixed(3)}" aria-label="Layer ${i + 1} quarter-waves at the design wavelength">
+        <span class="ops"><button type="button" data-op="up" aria-label="Move layer ${i + 1} up" ${i ? "" : "disabled"}>↑</button><button type="button" data-op="down" aria-label="Move layer ${i + 1} down" ${i < state.layers.length - 1 ? "" : "disabled"}>↓</button><button type="button" class="x" data-op="del" aria-label="Remove layer ${i + 1}">✕</button></span>
+        ${l.m === "custom" ? `<span class="cust"><label>n<input type="number" data-f="n" step="0.01" value="${l.n}"></label><label>k<input type="number" data-f="k" step="0.001" min="0" value="${l.k}"></label></span>` : ""}
+      </div>`;
+    }).join("") : `<div class="lempty">No layers: the bare substrate. Add a layer or a stack of quarter-wave pairs.</div>`);
+  shownRows = state.layers.length;
+  const tot = state.layers.reduce((s, l) => s + (+l.d || 0), 0);
+  $("#totald").textContent = state.layers.length ? `${state.layers.length} layer${state.layers.length > 1 ? "s" : ""} · ${tot >= 1000 ? (tot / 1000).toFixed(3) + " µm" : tot.toFixed(1) + " nm"}` : "";
+}
+$("#layers").addEventListener("change", e => {
+  const row = e.target.closest(".lrow"), f = e.target.dataset.f; if (!row || !f) return;
+  const l = state.layers[+row.dataset.i], v = e.target.value;
+  if (f === "m") { const q = l.d / qwave(l, state.lam0); l.m = v; if (isFinite(q) && q > 0) l.d = +(q * qwave(l, state.lam0)).toFixed(3); }      // keep the optical thickness
+  else if (f === "d") l.d = Math.max(0, +v || 0);
+  else if (f === "q") l.d = Math.max(0, +v || 0) * qwave(l, state.lam0);
+  else if (f === "n") l.n = +v || 1; else if (f === "k") l.k = Math.max(0, +v || 0);
+  drawLayers(); changed();
+});
+$("#layers").addEventListener("click", e => {
+  const b = e.target.closest("[data-op]"); if (!b) return; const i = +b.closest(".lrow").dataset.i, a = state.layers;
+  if (b.dataset.op === "del") { const [gone] = a.splice(i, 1); toast(`Removed layer ${i + 1}.`, "Undo", () => { a.splice(i, 0, gone); drawLayers(); changed(); }); }
+  else if (b.dataset.op === "up" && i) [a[i - 1], a[i]] = [a[i], a[i - 1]];
+  else if (b.dataset.op === "down" && i < a.length - 1) [a[i + 1], a[i]] = [a[i], a[i + 1]];
+  hlLayer = -1; drawLayers(); changed();
+});
+$("#layers").addEventListener("pointerover", e => { const r = e.target.closest(".lrow"); setHL(r ? +r.dataset.i : -1); });
+$("#layers").addEventListener("pointerleave", () => setHL(-1));
+function setHL(i) {
+  if (i === hlLayer) return; hlLayer = i;
+  document.querySelectorAll("#stack .band").forEach(b => b.classList.toggle("hl", +b.dataset.i === i));
+  document.querySelectorAll("#layers .lrow").forEach(r => r.classList.toggle("hl", +r.dataset.i === i));
+}
+$("#addlayer").onclick = () => { const last = state.layers[state.layers.length - 1], m = last ? (indexOf(last, state.lam0)[0] > 1.8 ? "sio2" : "ta2o5") : "mgf2"; state.layers.push(QW(m, state.lam0)); drawLayers(); changed(); };
+$("#clear").onclick = () => { if (!state.layers.length) return; const old = state.layers.slice(); state.layers = []; drawLayers(); changed(); toast("Removed every layer.", "Undo", () => { state.layers = old; drawLayers(); changed(); }); };
+$("#addper").onclick = () => { state.layers.push(...pairs($("#perH").value, $("#perL").value, state.lam0, Math.max(1, Math.min(40, +$("#perN").value || 1)), $("#perCap").checked)); drawLayers(); changed(); };
+$("#inc").onchange = e => { state.inc = e.target.value; changed(); };
+$("#sub").onchange = e => { state.sub = e.target.value; $("#subcust").hidden = state.sub !== "custom"; changed(); };
+$("#subn").onchange = e => { state.subN = +e.target.value || 1.5; changed(); };
+$("#subk").onchange = e => { state.subK = Math.max(0, +e.target.value || 0); changed(); };
+$("#lam0").onchange = e => { const v = +e.target.value; if (v > 0) { state.lam0 = v; drawLayers(); changed(); } else e.target.value = state.lam0; };
+const setAoi = v => { state.aoi = Math.max(0, Math.min(89.9, +v || 0)); $("#aoi").value = state.aoi; $("#aoislider").value = state.aoi; changed(); };
+$("#aoi").onchange = e => setAoi(e.target.value);
+$("#aoislider").oninput = e => setAoi(e.target.value);
+$("#lmin").onchange = e => { const v = +e.target.value; if (v > 0 && v < state.lmax) { state.lmin = v; changed(); } else e.target.value = state.lmin; };
+$("#lmax").onchange = e => { const v = +e.target.value; if (v > state.lmin) { state.lmax = v; changed(); } else e.target.value = state.lmax; };
+$("#showA").onchange = e => { state.showA = e.target.checked; changed(); };
+const drawSegs = () => {
+  document.querySelectorAll("[data-pol]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pol === state.pol)));
+  document.querySelectorAll("[data-scale]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.scale === state.scale)));
+};
+$("#polseg").onclick = e => { const b = e.target.closest("[data-pol]"); if (b) { state.pol = b.dataset.pol; drawSegs(); changed(); } };
+$("#scaleseg").onclick = e => { const b = e.target.closest("[data-scale]"); if (b) { state.scale = b.dataset.scale; drawSegs(); changed(); } };
+$("#viewtabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) { state.view = b.dataset.view; drawView(true); save(); } };
+
+// ---------- compute + draw ----------
+const rtAt = (lam, aoi, pol) => { const z = numeric(state, lam); return pol === "avg" ? solveAvg(z.n0, z.layers, z.Ns, lam, aoi) : solveStack(z.n0, z.layers, z.Ns, lam, aoi, pol); };
+function drawStats() {
+  const r = rtAt(state.lam0, state.aoi, state.pol), one = state.pol === "avg" ? r.s : r, both = state.pol === "avg" && state.aoi > 0;
+  const sp = k => both ? `s ${pct(r.s[k])} · p ${pct(r.p[k])}` : "";
+  const deg = z => { const d = Math.atan2(z[1], z[0]) * 180 / Math.PI; return (Math.abs(Math.abs(d) - 180) < 1e-6 ? 180 : d).toFixed(1) + "°"; };
+  const ph = state.pol === "avg" ? (state.aoi > 0 ? "s / p: " + [r.s, r.p].map(x => deg(x.r)).join(" / ") : deg(r.s.r)) : deg(one.r);
+  const bad = [state.inc, state.sub, ...state.layers.map(l => l.m)].filter((m, i, a) => a.indexOf(m) === i && !inRange(m, state.lam0));
+  $("#stats").innerHTML = `<div class="stat r"><div class="k">Reflectance R at ${fmt(state.lam0)} nm</div><div class="v">${pct(r.R)}</div><div class="s">${sp("R") || (r.R > 0 ? (10 * Math.log10(r.R)).toFixed(2) + " dB" : "−∞ dB")}</div></div>
+    <div class="stat t"><div class="k">Transmittance T</div><div class="v">${pct(r.T)}</div><div class="s">${sp("T") || (r.T > 0 ? (10 * Math.log10(r.T)).toFixed(2) + " dB" : "−∞ dB")}</div></div>
+    <div class="stat a"><div class="k">Absorptance A = 1 − R − T</div><div class="v">${pct(r.A)}</div><div class="s">${state.layers.some(l => l.m === "custom" && l.k > 0) || (state.sub === "custom" && state.subK > 0) ? "from the k you typed" : "no absorbing layer"}</div></div>
+    <div class="stat"><div class="k">phase of r</div><div class="v">${ph}</div><div class="s">${state.aoi > 0 && state.pol !== "s" ? "p: Macleod's sign (r_p = r_s at θ₀ = 0)" : "r = (η₀B − C)/(η₀B + C)"}</div></div>`;
+  $("#fieldnote").textContent = (state.aoi > 0 ? `s-polarised at ${fmt(state.aoi)}°, ` : "") + `λ₀ = ${fmt(state.lam0)} nm` + (bad.length ? ` · outside the data range of ${bad.map(m => MATS[m].short).join(", ")}` : "");
+  $("#fieldnote").classList.toggle("bad", bad.length > 0);
+}
+function drawStack() {
+  const svg = $("#stack"), W = svg.clientWidth || 800, H = 230; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const z = numeric(state, state.lam0), tot = z.layers.reduce((s, l) => s + l.d, 0);
+  const pre = Math.max(state.lam0 * 0.35, tot * 0.18), post = Math.max(state.lam0 * 0.3, tot * 0.14);
+  const f = fieldProfile(z.n0, z.layers, z.Ns, state.lam0, state.aoi, pre, post, Math.max(12, Math.min(60, Math.round(2400 / Math.max(1, z.layers.length)))));
+  const x0 = 10, x1 = W - 10, sx = zz => x0 + (zz + pre) / (pre + tot + post) * (x1 - x0);
+  const top = 34, bot = H - 26, ymax = Math.max(1.2, ...f.pts.map(p => p[1])) * 1.08, sy = v => bot - v / ymax * (bot - top - 8);
+  let h = `<rect class="med" x="${x0}" y="${top}" width="${sx(0) - x0}" height="${bot - top}" fill-opacity=".5"/>`;
+  let zc = 0;
+  state.layers.forEach((l, i) => {
+    const a = sx(zc), b = sx(zc + z.layers[i].d); zc += z.layers[i].d;
+    h += `<rect class="band${i === hlLayer ? " hl" : ""}" data-i="${i}" x="${a.toFixed(2)}" y="${top}" width="${Math.max(0.5, b - a).toFixed(2)}" height="${bot - top}" style="fill:${shade(l.m, state.lam0, l)}"><title>${i + 1}: ${esc(MATS[l.m].name)}, ${fmt(+l.d)} nm, n = ${fmt(z.layers[i].N[0])}</title></rect>`;
+    if (b - a > 34) h += `<text class="lab" x="${(a + b) / 2}" y="${bot + 14}" text-anchor="middle">${esc(MATS[l.m].short)}</text>`;
+  });
+  h += `<rect x="${sx(tot)}" y="${top}" width="${x1 - sx(tot)}" height="${bot - top}" style="fill:${shade(state.sub, state.lam0, {m: state.sub, n: state.subN, k: state.subK})}" stroke="var(--line)"/>`;
+  h += `<text class="labk" x="${x0 + 4}" y="${top - 10}">${esc(MATS[state.inc].short)}</text><text class="labk" x="${x1 - 4}" y="${top - 10}" text-anchor="end">substrate · ${esc(MATS[state.sub].short)}</text>`;
+  if (!state.layers.length) h += `<text class="lab" x="${sx(0)}" y="${top - 10}" text-anchor="middle">bare surface</text>`;
+  const line = f.pts.map((p, i) => `${i ? "L" : "M"}${sx(p[0]).toFixed(1)} ${sy(p[1]).toFixed(1)}`).join("");
+  h += `<path class="fldfill" d="${line}L${sx(f.pts[f.pts.length - 1][0]).toFixed(1)} ${bot}L${sx(f.pts[0][0]).toFixed(1)} ${bot}Z"/>`;
+  h += `<line class="axis" x1="${x0}" x2="${x1}" y1="${sy(1)}" y2="${sy(1)}" stroke-dasharray="2 4"/><text class="lab" x="${x0 + 4}" y="${sy(1) - 4}">1</text>`;
+  h += `<path class="fld${fresh ? " draw" : ""}" pathLength="1" d="${line}"/>`;
+  svg.innerHTML = h; fresh = false;
+}
+// ---- charts ----
+let plotData = null;
+function chartFrame(svg, W, H, xr, yr, xt, yt, xfmt, yfmt) {
+  const m = {l: 46, r: 12, t: 12, b: 34}, X = v => m.l + (v - xr[0]) / (xr[1] - xr[0]) * (W - m.l - m.r), Y = v => m.t + (1 - (v - yr[0]) / (yr[1] - yr[0])) * (H - m.t - m.b);
+  let h = "";
+  for (const v of xt) h += `<line class="grid" x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H - m.b}"/><text class="ax" x="${X(v)}" y="${H - m.b + 15}" text-anchor="middle">${xfmt(v)}</text>`;
+  for (const v of yt) h += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${yfmt(v)}</text>`;
+  return {m, X, Y, h};
+}
+const ticks = (a, b, n = 6) => { const s = (b - a) / n, p = Math.pow(10, Math.floor(Math.log10(s))), st = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= s) || s; const o = []; for (let v = Math.ceil(a / st) * st; v <= b + 1e-9; v += st) o.push(+v.toPrecision(10)); return o; };
+function drawChart() {
+  const svg = $("#chart"), W = svg.clientWidth || 700, H = 300; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const spec = state.view === "spec", db = spec && state.scale === "db", both = state.pol === "avg" && state.aoi > 0 || !spec;
+  const N = Math.max(200, Math.min(900, Math.round(W))), xs = [];
+  const xr = spec ? [state.lmin, state.lmax] : [0, 89.9];
+  for (let i = 0; i <= N; i++) xs.push(xr[0] + (xr[1] - xr[0]) * i / N);
+  const series = {R: [], T: [], A: [], Rs: [], Rp: [], Ts: [], Tp: []};
+  for (const x of xs) {
+    const r = spec ? rtAt(x, state.aoi, state.pol) : rtAt(state.lam0, x, "avg");
+    series.R.push(r.R); series.T.push(r.T); series.A.push(r.A);
+    if (r.s) { series.Rs.push(r.s.R); series.Rp.push(r.p.R); series.Ts.push(r.s.T); series.Tp.push(r.p.T); }
+  }
+  const tr = v => db ? Math.max(-60, 10 * Math.log10(Math.max(v, 1e-12))) : v * 100;
+  let yr = db ? [-60, 0] : [0, 100];
+  if (db) { const lo = Math.min(...series.R.map(tr), ...series.T.map(tr)); yr = [Math.max(-60, Math.floor(lo / 10) * 10), 0]; if (yr[0] > -10) yr[0] = -10; }
+  const F = chartFrame(svg, W, H, xr, yr, ticks(xr[0], xr[1]), ticks(yr[0], yr[1], 5), v => fmt(v), v => db ? v : v + "");
+  const path = (arr, cls) => `<path class="${cls}" d="${arr.map((v, i) => `${i ? "L" : "M"}${F.X(xs[i]).toFixed(1)} ${F.Y(tr(v)).toFixed(1)}`).join("")}"/>`;
+  let h = F.h + `<text class="axt" x="${W - F.m.r}" y="${H - 4}" text-anchor="end">${spec ? "wavelength (nm)" : "angle of incidence θ₀ (°)"}</text><text class="axt" x="4" y="${F.m.t + 2}" transform="rotate(-90 12 ${F.m.t + 60})">${db ? "dB" : "%"}</text>`;
+  const leg = [];
+  if (both) {
+    h += path(series.Rs, "cR") + path(series.Rp, "cR dash") + path(series.Ts, "cT thin") + path(series.Tp, "cT thin dash");
+    leg.push(["var(--light)", "R s"], ["var(--light)", "R p", 1], ["var(--ink)", "T s"], ["var(--ink)", "T p", 1]);
+  } else { h += path(series.R, "cR") + path(series.T, "cT"); leg.push(["var(--light)", "R"], ["var(--ink)", "T"]); }
+  if (spec && state.showA) { h += path(series.A, "cA"); leg.push(["var(--bad)", "A"]); }
+  const mk = spec ? state.lam0 : state.aoi;
+  if (mk >= xr[0] && mk <= xr[1]) h += `<line class="mark" x1="${F.X(mk)}" x2="${F.X(mk)}" y1="${F.m.t}" y2="${H - F.m.b}"/><text class="marklbl" x="${F.X(mk) + 4}" y="${F.m.t + 10}">${spec ? "λ₀" : "θ₀"}</text>`;
+  if (!spec && !state.layers.length) {           // a bare surface: mark Brewster's angle
+    const z = numeric(state, state.lam0), b = Math.atan(z.Ns[0] / z.n0) * 180 / Math.PI;
+    if (z.Ns[1] === 0) h += `<line class="mark" x1="${F.X(b)}" x2="${F.X(b)}" y1="${F.m.t}" y2="${H - F.m.b}"/><text class="marklbl" x="${F.X(b) - 4}" y="${F.m.t + 24}" text-anchor="end">Brewster ${b.toFixed(1)}°</text>`;
+  }
+  h += `<g id="cross" visibility="hidden"><line class="cross" y1="${F.m.t}" y2="${H - F.m.b}"/></g>`;
+  svg.innerHTML = h;
+  $("#clegend").innerHTML = leg.map(([c, t, d]) => `<span><i class="${d ? "d" : ""}" style="--c:${c}"></i>${t}</span>`).join("") + (spec ? "" : `<span>at λ₀ = ${fmt(state.lam0)} nm</span>`);
+  $("#specopts").hidden = !spec;
+  plotData = {xs, series, F, spec, both, W};
+}
+function chartHover(e) {
+  if (!plotData) return; const {xs, series, F, spec, both} = plotData, svg = $("#chart"), r = svg.getBoundingClientRect();
+  const px = (e.clientX - r.left) * (plotData.W / r.width), i = Math.round((px - F.m.l) / (F.X(xs[xs.length - 1]) - F.m.l) * (xs.length - 1));
+  const ro = $("#readout"), g = $("#cross");
+  if (i < 0 || i >= xs.length) { ro.classList.remove("on"); if (g) g.setAttribute("visibility", "hidden"); return; }
+  g.setAttribute("visibility", "visible"); g.setAttribute("transform", `translate(${F.X(xs[i])} 0)`);
+  ro.innerHTML = `${spec ? fmt(xs[i], 5) + " nm" : xs[i].toFixed(1) + "°"}<br>` + (both ? `R ${pct(series.Rs[i])} s · ${pct(series.Rp[i])} p<br>T ${pct(series.Ts[i])} s · ${pct(series.Tp[i])} p` : `R ${pct(series.R[i])}<br>T ${pct(series.T[i])}`) + (spec && state.showA ? `<br>A ${pct(series.A[i])}` : "");
+  ro.classList.add("on"); const x = e.clientX - r.left; ro.style.left = (x > r.width / 2 ? x - ro.offsetWidth - 12 : x + 12) + "px";
+}
+$("#chart").addEventListener("pointermove", chartHover);
+$("#chart").addEventListener("pointerleave", () => { $("#readout").classList.remove("on"); const g = $("#cross"); if (g) g.setAttribute("visibility", "hidden"); });
+// ---- matrices ----
+function drawMatrices() {
+  const z = numeric(state, state.lam0), pols = state.pol === "avg" ? (state.aoi > 0 ? ["s", "p"] : ["s"]) : [state.pol];
+  const mat = M => `<table class="m"><tr><td>${cfmt(M[0][0])}</td><td>${cfmt(M[0][1])}</td></tr><tr><td>${cfmt(M[1][0])}</td><td>${cfmt(M[1][1])}</td></tr></table>`;
+  let h = `<div class="formula">δ = 2π N d cos θ / λ,&nbsp; N = n − ik,&nbsp; η<sub>s</sub> = N cos θ,&nbsp; η<sub>p</sub> = N / cos θ &nbsp;(admittances in free-space units)<br>
+    M = [[cos δ, i sin δ / η], [i η sin δ, cos δ]],&nbsp; [B, C]ᵀ = M₁ M₂ ⋯ M<sub>q</sub> [1, η<sub>sub</sub>]ᵀ,&nbsp; r = (η₀B − C)/(η₀B + C),&nbsp; T = 4η₀ Re η<sub>sub</sub> / |η₀B + C|²</div>`;
+  for (const pol of pols) {
+    const r = solveStack(z.n0, z.layers, z.Ns, state.lam0, state.aoi, pol);
+    let sys = [[[1, 0], [0, 0]], [[0, 0], [1, 0]]];
+    r.Ms.forEach(L => sys = mm(sys, L.M));
+    h += `<h3 style="margin:10px 0 8px">${pols.length > 1 || state.aoi > 0 ? (pol === "s" ? "s (TE)" : "p (TM)") + " · " : ""}λ₀ = ${fmt(state.lam0)} nm, θ₀ = ${fmt(state.aoi)}°</h3><div class="mats">`;
+    h += r.Ms.map((L, i) => `<div class="mcard"><h3>M${i + 1} <span>${esc(MATS[state.layers[i].m].name)} · ${fmt(z.layers[i].d)} nm</span></h3>
+      <div class="kv">N = ${cfmt(z.layers[i].N)} · η = ${cfmt(L.eta)}<br>δ = ${cfmt(L.delta)} rad</div>${mat(L.M)}</div>`).join("");
+    h += `<div class="mcard sys"><h3>System <span>M₁ ⋯ M${r.Ms.length || ""}${r.Ms.length ? "" : " = 1 (no layers)"}</span></h3>${mat(sys)}
+      <div class="kv">η₀ = ${cfmt(r.e0)} · η_sub = ${cfmt(r.es)}<br>Y = C/B = ${cfmt(r.Y)}<br>r = ${cfmt(r.r)} · R = ${pct(r.R)} · T = ${pct(r.T)}</div></div></div>`;
+  }
+  $("#v-mat").innerHTML = h;
+}
+// ---- Python ----
+function drawPython() {
+  const ly = state.layers.map(l => `    ("${l.m}", ${+(+l.d).toFixed(4)}${l.m === "custom" ? `, ${l.n}, ${l.k}` : ""}),`).join("\n");
+  $("#pycode").textContent = `# OpticsBox thin films: ${OBX.meta(boot.id) ? OBX.meta(boot.id).name : "stack"}
+import numpy as np
+import opticsbox_thinfilm as tf
+
+stack = tf.Stack(
+    incident="${state.inc}",
+    substrate=${state.sub === "custom" ? `("custom", ${state.subN}, ${state.subK})` : `"${state.sub}"`},
+    layers=[            # from the light's side to the substrate: (material, thickness in nm[, n, k])
+${ly || "    "}
+    ],
+)
+lam0, aoi = ${state.lam0}, ${state.aoi}             # nm, degrees
+for pol in ("s", "p"):
+    r = tf.solve(stack, lam0, aoi, pol)
+    print(pol, "R = %.6f  T = %.6f  A = %.6f  r =" % (r["R"], r["T"], r["A"]), r["r"])
+
+lam = np.linspace(${state.lmin}, ${state.lmax}, 801)
+R = np.array([tf.solve(stack, l, aoi, "${state.pol === "p" ? "p" : "s"}")["R"] for l in lam])
+print("lowest R %.4g %% at %.1f nm, highest %.4g %% at %.1f nm" % (100 * R.min(), lam[R.argmin()], 100 * R.max(), lam[R.argmax()]))
+`;
+}
+function drawChecks() {
+  const res = SELFTESTS.map(t => { let r; try { r = t.run(); } catch (e) { r = {ok: false, detail: e.message}; } return {name: t.name, ...r}; });
+  $("#checksum").textContent = `Checks ${res.filter(r => r.ok).length}/${res.length}`;
+  $("#checks").innerHTML = res.map(r => `<li><b class="${r.ok ? "ok" : "no"}">${r.ok ? "pass" : "FAIL"}</b> ${esc(r.name)} <code>${esc(r.detail || "")}</code></li>`).join("");
+}
+function drawView(swap) {
+  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === state.view)));
+  const plot = state.view === "spec" || state.view === "angle";
+  $("#v-plot").hidden = !plot; $("#v-mat").hidden = state.view !== "mat"; $("#v-py").hidden = state.view !== "py"; $("#v-checks").hidden = state.view !== "checks";
+  if (plot) drawChart(); else if (state.view === "mat") drawMatrices(); else if (state.view === "py") drawPython();
+  if (swap) { const el = plot ? $("#v-plot") : $("#v-" + state.view); el.classList.remove("obx-swap"); void el.offsetWidth; el.classList.add("obx-swap"); }
+}
+let raf = 0;
+function changed() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawStats(); drawStack(); drawView(false); save(); }); }
+// ---- saving and the home-page picture ----
+function thumbSvg() {
+  const lam = state.lam0, z = numeric(state, lam), tot = z.layers.reduce((s, l) => s + l.d, 0) || 1;
+  let h = "", x = 22;
+  const wTot = 70;
+  state.layers.forEach((l, i) => { const w = Math.max(0.6, z.layers[i].d / tot * wTot), t = Math.max(0, Math.min(1, (z.layers[i].N[0] - 1) / 1.5)); h += `<rect x="${x.toFixed(2)}" y="18" width="${w.toFixed(2)}" height="76" fill="#8193b8" fill-opacity="${(0.15 + 0.6 * t).toFixed(2)}"/>`; x += w; });
+  h += `<rect x="${x.toFixed(1)}" y="18" width="${(100 - x).toFixed(1)}" height="76" fill="#8193b8" fill-opacity=".25" stroke="#8193b8" stroke-width="1.5"/>`;
+  h += `<path d="M4 44L22 56M4 68L22 56" fill="none" stroke="#4f7cf7" stroke-width="2"/>`;
+  const pts = []; for (let i = 0; i <= 60; i++) { const l = state.lmin + (state.lmax - state.lmin) * i / 60; pts.push(`${(112 + i * 1.4).toFixed(1)} ${(94 - rtAt(l, state.aoi, state.pol).R * 74).toFixed(1)}`); }
+  h += `<path d="M112 94H196M112 18V94" stroke="#8193b8" stroke-width="1" fill="none"/><path d="M${pts.join("L")}" fill="none" stroke="#4f7cf7" stroke-width="2" stroke-linejoin="round"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 112">${h}</svg>`;
+}
+let saveTimer = null;
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => OBX.save(boot.id, state, thumbSvg()), 400); }
+let toastTimer = null;
+function toast(msg, action, fn) {
+  let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 7000);
+  if (action) { const b = document.createElement("button"); b.textContent = action; b.onclick = () => { t.hidden = true; fn(); }; t.appendChild(b); }
+}
+const tcss = document.createElement("style");
+tcss.textContent = `.toast { position: fixed; z-index: 70; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px)); background: var(--tip-bg); color: var(--tip-ink); padding: 12px 16px; border-radius: var(--r); display: flex; gap: 12px; align-items: center; animation: obx-in .2s var(--ease); }
+.toast button { background: transparent; color: inherit; border-color: currentColor; } [data-tip] { cursor: help; }`;
+document.head.appendChild(tcss);
+// one-line hover help from data-tip (the native title would also work, but this matches the other pages' look)
+document.querySelectorAll("[data-tip]").forEach(el => el.title = el.dataset.tip);
+// ---------- guided examples ----------
+const TOURS = {
+  glass: {name: "Bare glass: Fresnel and Brewster", steps: [
+    {el: "#p-chart", text: "No coating: just air and N-BK7 glass. The chart shows how much is reflected as the angle grows, for <b>s</b> (solid) and <b>p</b> (dashed) light."},
+    {el: "#stats", text: "Straight on, ((n − 1)/(n + 1))² ≈ <b>4.2 %</b> is reflected from each glass surface. That is why uncoated lenses lose light and make ghosts."},
+    {el: "#chart", act: () => { $("#polseg [data-pol=p]").click(); setAoi(56.6); }, actLabel: "Go to 56.6°, p",
+      text: "At Brewster's angle, atan(n) ≈ 56.6°, p-polarised light is not reflected at all. Brewster windows in lasers use this."},
+    {el: "#aoislider", text: "Drag the angle towards 90°: everything reflects at grazing incidence, s and p alike."},
+  ]},
+  ar1: {name: "Single-layer anti-reflection coat", steps: [
+    {el: "#layers", text: "One MgF₂ layer, a <b>quarter wave</b> thick at λ₀ = 550 nm (about 100 nm). Its two reflections, from the top and the bottom, come back half a wave apart and partly cancel."},
+    {el: "#stats", text: "R drops from 4.2 % to about <b>1.3 %</b>: ((n<sub>s</sub> − n₁²)/(n<sub>s</sub> + n₁²))². It would be zero if n₁ were √1.52 ≈ 1.23, but no hard coating material is that low."},
+    {el: "#p-view", text: "The blue curve is |E|² inside: in the air the incoming and reflected waves make a weak standing wave; in the glass it is flat (only a forward wave)."},
+    {el: "#layers", act: () => { state.layers[0].d = qwave(state.layers[0], state.lam0) * 2; drawLayers(); changed(); }, actLabel: "Make it a half wave",
+      text: "Double the thickness to a half wave: the layer becomes invisible at λ₀ and R is back to bare glass. Coatings are all about phase."},
+  ]},
+  hr: {name: "Quarter-wave dielectric mirror", steps: [
+    {el: "#layers", text: "Seventeen quarter-wave layers, alternating Ta₂O₅ (H, n ≈ 2.10) and SiO₂ (L, n ≈ 1.45). Each boundary reflects a little, and at λ₀ all those reflections add in phase."},
+    {el: "#stats", text: "R = ((1 − Y)/(1 + Y))² with Y = (n<sub>H</sub>/n<sub>L</sub>)<sup>16</sup> n<sub>H</sub>²/n<sub>s</sub>: about <b>99.6 %</b>, with no metal and almost no absorption."},
+    {el: "#chart", text: "The high-reflection band is only as wide as the index contrast allows: Δλ/λ₀ ≈ (4/π) asin((n<sub>H</sub> − n<sub>L</sub>)/(n<sub>H</sub> + n<sub>L</sub>)). Outside it the stack ripples."},
+    {el: "#p-view", text: "Inside, the field dies away within the first few pairs: the back layers hardly matter. That is why more pairs only add more nines."},
+    {el: "#scaleseg", act: () => $("#scaleseg [data-scale=db]").click(), actLabel: "Show dB", text: "In dB you can read the transmission that leaks through: about −24 dB (0.36 %) at λ₀."},
+  ]},
+  bandpass: {name: "Fabry–Pérot bandpass filter", steps: [
+    {el: "#layers", text: "Two quarter-wave mirrors with a <b>half-wave spacer</b> (2L) between them: a Fabry–Pérot cavity made of thin films."},
+    {el: "#chart", text: "Inside the mirrors' stop band, one narrow line at λ₀ gets through almost completely. Telecom channel filters and laser-line filters work like this."},
+    {el: "#p-view", text: "At λ₀ the light builds up in the spacer, many times stronger than the incoming wave: the resonance."},
+    {el: "#p-light", act: () => setAoi(20), actLabel: "Tilt to 20°", text: "Tilt the filter: the passband moves to shorter wavelengths (the layers look thinner, cos θ) and s and p split. Filters are tuned this way."},
+  ]},
+};
+function startTour(id) { const T = TOURS[id]; if (T) OBX.tour(T); }
+$("#guidebtn").hidden = !TOURS[state.guide];
+$("#guidebtn").onclick = () => startTour(state.guide);
+// ---------- theme ----------
+(() => { try { const t = JSON.parse(localStorage.getItem("opticsbox-theme") || "null"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {} })();
+$("#themebtn").onclick = () => {
+  const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem("opticsbox-theme", JSON.stringify(root.dataset.theme)); } catch (e) {}
+};
+let rzT = null, lastW = 0;
+const onRz = () => { clearTimeout(rzT); rzT = setTimeout(() => { const w = $("#chart").clientWidth; if (Math.abs(w - lastW) > 2) { lastW = w; drawStack(); if (!$("#v-plot").hidden) drawChart(); } }, 100); };
+if (window.ResizeObserver) new ResizeObserver(onRz).observe($("#p-chart")); else addEventListener("resize", onRz);
+drawInputs(); drawStats(); drawStack(); drawView(false); drawChecks(); save(); lastW = $("#chart").clientWidth;
+if (boot.isNew && TOURS[boot.template]) setTimeout(() => OBX.autoTour(() => startTour(boot.template)), 300);      // only in Learn mode
+</script>
+</body>
+</html>

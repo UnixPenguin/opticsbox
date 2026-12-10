@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpticsBox</title>
+<meta name="description" content="OpticsBox: a free browser-based transfer-matrix simulator for designing photonic integrated circuits, with smaller tools for exploring microwave photonics, Gaussian beams and cavities, beam alignment and thin-film coatings.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M3 9 L11 4 H25 L17 9 Z M17 9 L25 4 V22 L17 27 Z' fill='%23e7edfd' stroke='%23141b26' stroke-width='1.6'/%3E%3Crect x='3' y='9' width='14' height='18' fill='%23fff' stroke='%23141b26' stroke-width='1.6'/%3E%3C/svg%3E">
+<style>
+/* ---------- OBX ui: the look shared by every page (edit shell/obx-ui.css, then run tools/build.py) ---------- */
+/* Paper and ink; colour means light (--light), selection (--accent) or data. A physical view that shows light in the dark
+   (chip Light/3D, RF 3D) sits on a .stage; diagrams sit on the page. Motion only answers an action or shows light moving. */
+:root {
+  --bg: #f4f5f6; --panel: #ffffff; --field: #f6f7f8; --ink: #15181d; --muted: #59606b; --line: #dde0e5; --rail: #b6bcc5;
+  --accent: #1d5fa8; --accent-soft: #e7eef8; --on-accent: #ffffff; --tip-bg: #15181d; --tip-ink: #f4f5f6; --seg: #eceef1; --seg-on: #ffffff;
+  --grid: #eaecef; --good: #11804f; --bad: #c0262d; --light: #2456d6; --shadow: none;
+  --stage: #0c0f14; --stage-line: #232a35; --stage-ink: #d7dde7; --stage-muted: #8c97a8;
+  --r: 8px; --r-s: 6px; --ease: cubic-bezier(.2, .7, .2, 1); --ease-out: cubic-bezier(.16, 1, .3, 1);
+  /* motion scale (after IBM Carbon's "productive" motion: short, decelerating; nothing in the interface over ~300 ms) */
+  --dur-1: .12s; --dur-2: .2s; --dur-3: .28s; --ease-std: cubic-bezier(.2, 0, .38, .9);
+  --ring: color-mix(in srgb, var(--accent) 28%, transparent);
+  --f-display: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --f-head: "STIX Two Text", Cambria, Georgia, serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111317; --panel: #191c21; --field: #20242b; --ink: #e7e9ed; --muted: #9ea6b3; --line: #2c3139; --rail: #464d58;
+  --accent: #8ab6ea; --accent-soft: #1e2b3d; --on-accent: #0f1620; --tip-bg: #e7e9ed; --tip-ink: #111317; --seg: #22262d; --seg-on: #353b45;
+  --grid: #262a31; --good: #4ade80; --bad: #f87171; --light: #6ea8ff; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111317; --panel: #191c21; --field: #20242b; --ink: #e7e9ed; --muted: #9ea6b3; --line: #2c3139; --rail: #464d58;
+  --accent: #8ab6ea; --accent-soft: #1e2b3d; --on-accent: #0f1620; --tip-bg: #e7e9ed; --tip-ink: #111317; --seg: #22262d; --seg-on: #353b45;
+  --grid: #262a31; --good: #4ade80; --bad: #f87171; --light: #6ea8ff; color-scheme: dark }
+/* ---- fonts: the site's own copies in fonts/ (OFL, licences there); a page opened on its own, without the folder,
+   falls back to the same files on Google Fonts, and offline to the system fonts named in --f-* ---- */
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/IBMPlexMono-latin-ext-400.woff2) format('woff2'), url(https://fonts.gstatic.com/s/ibmplexmono/v23/-F63fjptAgt5VM-kVkqdyU8n1iEq129k.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/IBMPlexMono-latin-400.woff2) format('woff2'), url(https://fonts.gstatic.com/s/ibmplexmono/v23/-F63fjptAgt5VM-kVkqdyU8n1i8q1w.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/IBMPlexMono-latin-ext-500.woff2) format('woff2'), url(https://fonts.gstatic.com/s/ibmplexmono/v23/-F6qfjptAgt5VM-kVkqdyU8n3twJwl5FgtIU.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/IBMPlexMono-latin-500.woff2) format('woff2'), url(https://fonts.gstatic.com/s/ibmplexmono/v23/-F6qfjptAgt5VM-kVkqdyU8n3twJwlBFgg.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-greek-italic.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Er02F12Xkf5whdwKf11l0p7uWhf8lJUzXZT2omsvbYRFkM3WD.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-latin-ext-italic.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Er02F12Xkf5whdwKf11l0p7uWhf8lJUzXZT2omsvbYRxkM3WD.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-latin-italic.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Er02F12Xkf5whdwKf11l0p7uWhf8lJUzXZT2omsvbYRJkMw.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p72Mi8_Q.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p7CMi8_Q.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/STIXTwoText-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p76Miw.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/STIXTwoText-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p72Mi8_Q.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/STIXTwoText-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p7CMi8_Q.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/STIXTwoText-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/stixtwotext/v18/YA9Vr02F12Xkf5whdwKf11l0p76Miw.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/SourceSans3-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wwaZfrc.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/SourceSans3-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wEaZfrc.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/SourceSans3-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3w8aZQ.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/SourceSans3-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wwaZfrc.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/SourceSans3-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wEaZfrc.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/SourceSans3-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3w8aZQ.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/SourceSans3-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wwaZfrc.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/SourceSans3-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wEaZfrc.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/SourceSans3-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3w8aZQ.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/SourceSans3-greek.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wwaZfrc.woff2) format('woff2'); unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/SourceSans3-latin-ext.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3wEaZfrc.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/SourceSans3-latin.woff2) format('woff2'), url(https://fonts.gstatic.com/s/sourcesans3/v20/nwpStKy2OAdR1K-IwhWudF-R3w8aZQ.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; interpolate-size: allow-keywords; }
+::selection { background: var(--accent-soft); color: var(--ink); }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-display); margin: 0; overflow-x: hidden;
+  padding: 0 max(18px, env(safe-area-inset-right, 0px)) 40px max(18px, env(safe-area-inset-left, 0px)); }
+h1, h2, h3 { font-family: var(--f-head); font-weight: 600; margin: 0; letter-spacing: 0; }
+h2 { font-size: 17px; line-height: 1.3; } h3 { font-size: 15px; }
+
+/* ---- app bar: <header class="top"><a class="logo" href="index.html">svg</a><h1>OpticsBox</h1><div id="obxbar"></div><div class="acts">…</div></header> */
+header.top { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; max-width: none; min-height: 56px; margin: 0 -18px 18px; padding: 9px 18px;
+  background: var(--panel); border-bottom: 1px solid var(--line); }
+header.top .logo, header.top .brand svg { width: 32px; height: 26px; flex: none; display: block; }
+header.top h1 { font-size: 19px; line-height: 1.2; margin: 0; }
+header.top #obxbar { flex: 1 1 320px; min-width: 0; margin: 0; }      /* below ~320 px of room the buttons wrap to a second row, rather than the name squeezing */
+header.top .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+
+/* ---- controls ---- */
+button, .btn { font: 600 14px/1.25 var(--f-display); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); min-height: 34px; padding: 6px 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: border-color var(--dur-1) var(--ease-std), background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std), box-shadow var(--dur-2) var(--ease-std), transform .08s var(--ease-std); }
+button:hover, .btn:hover { border-color: var(--ink); }
+button.primary:hover, .btn.primary:hover { box-shadow: 0 1px 0 var(--line), 0 4px 12px -6px color-mix(in srgb, var(--ink) 45%, transparent); }
+button:active, .btn:active { transform: scale(.975); }
+button:disabled { opacity: .45; cursor: default; transform: none; border-color: var(--line); }
+button.primary, .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+button.icon { min-width: 34px; padding: 6px 8px; font-weight: 500; }
+button:focus-visible, .btn:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, select, textarea { font: 14px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); min-height: 34px; padding: 6px 9px; min-width: 0; transition: border-color var(--dur-1) var(--ease-std), box-shadow var(--dur-2) var(--ease-std); }
+select { font-family: var(--f-display); }
+input[type="checkbox"], input[type="radio"] { min-height: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+input[type="range"] { min-height: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+input:hover, select:hover { border-color: var(--rail); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 0; }
+input.bad { border-color: var(--bad); }
+label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); min-width: 0; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--seg); border: 0; border-radius: var(--r); }
+.seg button { border: 0; background: transparent; color: var(--muted); font-weight: 600; min-height: 28px; padding: 3px 12px; border-radius: var(--r-s); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.seg button { transition: color .15s, background-color .15s; }
+/* sliding highlight: the shell measures the pressed button (--sx --sy --sw --sh) and adds .obx-slide; without it the
+   pressed button keeps its own background, so a seg the shell has not seen still reads correctly */
+.seg.obx-slide { position: relative; }
+.seg.obx-slide::before { content: ""; position: absolute; left: 0; top: 0; width: var(--sw); height: var(--sh); transform: translate(var(--sx), var(--sy));
+  background: var(--seg-on); border-radius: var(--r-s); box-shadow: 0 0 0 1px var(--line); pointer-events: none; }
+.seg.obx-slide.obx-slide-on::before { transition: transform .28s var(--ease-out), width .28s var(--ease-out), height .28s var(--ease-out); }
+.seg.obx-slide > button { position: relative; }
+.seg.obx-slide > button[aria-pressed="true"] { background: transparent; box-shadow: none; }
+.tabs { display: flex; gap: 2px; max-width: 100%; overflow-x: auto; overflow-y: hidden; background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); padding: 8px 14px; margin-bottom: -1px; white-space: nowrap; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+/* sliding underline: the shell measures the selected tab (--tx --tw, colour --tabc) and adds .obx-slide */
+.tabs.obx-slide { position: relative; }
+.tabs.obx-slide::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: var(--tw); transform: translateX(var(--tx)); background: var(--tabc, var(--ink)); border-radius: 2px; pointer-events: none; }
+.tabs.obx-slide.obx-slide-on::after { transition: transform .3s var(--ease-out), width .3s var(--ease-out), background-color .3s; }
+.tabs.obx-slide > button[aria-selected="true"] { border-bottom-color: transparent; }
+
+/* ---- surfaces ---- */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; box-shadow: none; }
+.stage { color-scheme: dark; background: var(--stage); color: var(--stage-ink); border: 1px solid var(--stage-line); border-radius: var(--r); }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 9px 12px 10px; box-shadow: inset 0 2px 0 var(--k, transparent); min-width: 0; }
+.stat .k { font: 400 13px/1.35 var(--f-display); color: var(--muted); }
+.stat .v { font: 500 19px/1.35 var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat .s { font: 400 12.5px/1.35 var(--f-display); color: var(--muted); overflow-wrap: anywhere; }
+summary { cursor: pointer; font: 600 15px var(--f-head); padding: 2px 0; }
+details > summary ~ * { animation: obx-in .22s var(--ease); }
+/* open and close smoothly where the browser can animate to auto height (Chrome 131+); elsewhere it just snaps */
+details::details-content { block-size: 0; overflow: clip; transition: block-size var(--dur-3) var(--ease-out), content-visibility var(--dur-3) allow-discrete; }
+details[open]::details-content { block-size: auto; }
+
+/* ---- tool palettes (components, optics) ---- */
+.tile { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); font: 500 12px/1.2 var(--f-display); color: var(--muted); text-align: center; }
+.tile:hover { color: var(--ink); border-color: var(--ink); }
+
+/* ---- motion ---- */
+@view-transition { navigation: auto; }
+/* page to page: the app bar stays put and only the content cross-fades, quickly (a slow fade reads as lag) */
+header.top { view-transition-name: obx-top; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; animation-timing-function: ease-out; }
+::view-transition-group(obx-top) { animation-duration: .16s; }
+@keyframes obx-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.obx-swap { animation: obx-in .22s var(--ease); }                                     /* add when a view is switched */
+/* page entrance (shell adds .obx-enter once to the top-level panels, with --en = its order) */
+@keyframes obx-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.obx-enter { animation: obx-rise var(--dur-3) var(--ease-out) both; animation-delay: calc(min(var(--en, 0), 8) * 35ms); }
+/* menus and popovers scale in from where they open */
+[role="menu"], [role="listbox"], [role="dialog"]:not(.obx-tour) { animation: obx-pop var(--dur-2) var(--ease-out) both; transform-origin: top center; }
+@keyframes obx-pop { from { opacity: 0; transform: scale(.97) translateY(-2px); } to { opacity: 1; transform: none; } }
+@keyframes obx-flow { to { stroke-dashoffset: -28; } }
+.obx-flow { fill: none; stroke: var(--light); stroke-linecap: round; stroke-dasharray: 5 23; animation: obx-flow .9s linear infinite; }   /* light travelling along a copy of a path */
+@media (prefers-reduced-motion: reduce) { .obx-enter { animation: none !important; } *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } .obx-flow { display: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+@media (max-width: 599px) { body { padding-left: 10px; padding-right: 10px; } header.top { margin: 0 -10px 12px; padding: 8px 10px; min-height: 0; gap: 6px 10px; } }
+/* ---------- end of OBX ui ---------- */
+/* ---- home page only ---- */
+.top-in, main, .foot { max-width: 1000px; margin-left: auto; margin-right: auto; }
+header.top h1 { flex: 1; font-size: 22px; }
+
+
+/* a card per tool: the figure on its own plate, a small label, the name, one line on what it does, then Open / Examples /
+   Start blank. Examples live in a menu, so the cards stay the same height. Motion: cards rise in once per section, the
+   light in each figure is drawn on, then keeps moving gently; hover lifts the card and a soft light follows the pointer. */
+.toolrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: stretch; }
+@media (min-width: 980px) { .toolrow.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; } .toolrow.n3 .tool h2 { font-size: 22px; } }
+@media (min-width: 700px) and (max-width: 979px) {      /* an odd third card lies across the row: picture left, text right */
+  .toolrow.n3 > .tool:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto; }
+  .toolrow.n3 > .tool:last-child .fig { grid-row: 1 / 3; margin: 8px; align-self: center; }
+  .toolrow.n3 > .tool:last-child .body { padding-left: 8px; } .toolrow.n3 > .tool:last-child .acts { padding-left: 8px; } }
+@media (max-width: 699px) { .toolrow { grid-template-columns: minmax(0, 1fr); max-width: 520px; margin: 0 auto; gap: 16px; } }
+.tool { --lift: 0 1px 2px rgb(20 24 30 / .05), 0 18px 40px -22px rgb(20 24 30 / .28);
+  position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  transition: border-color .25s, box-shadow .35s var(--ease-out), transform .35s var(--ease-out); }
+:root[data-theme="dark"] .tool { --lift: 0 1px 2px rgb(0 0 0 / .3), 0 18px 40px -20px rgb(0 0 0 / .7); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tool { --lift: 0 1px 2px rgb(0 0 0 / .3), 0 18px 40px -20px rgb(0 0 0 / .7); } }
+.tool::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 30%), color-mix(in srgb, var(--light) 9%, transparent), transparent 65%); }
+.tool:hover, .tool:focus-within, .tool.menu-on { border-color: var(--rail); box-shadow: var(--lift); }
+.tool:hover::before { opacity: 1; }
+@media (hover: hover) { .tool:hover { transform: translateY(-3px); } }
+.tool.menu-on { z-index: 20; }
+.fig { position: relative; display: block; margin: 8px 8px 0; aspect-ratio: 2 / 1; border-radius: 9px; overflow: hidden; background: var(--field); outline-offset: -2px; }
+.fig::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; }
+.fig svg { position: relative; display: block; width: 100%; height: 100%; transform-origin: 50% 55%; transition: transform .9s var(--ease-out); }
+.tool:hover .fig svg { transform: scale(1.035); }
+.fig .open { position: absolute; right: 10px; top: 10px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font: 600 12.5px/1 var(--f-display); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+  opacity: 0; transform: translateY(-4px); transition: opacity .2s, transform .3s var(--ease-out); }
+.fig .open svg { width: 13px; height: 13px; transform: none !important; }
+.fig:hover .open, .fig:focus-visible .open { opacity: 1; transform: none; }
+.tool .body { position: relative; padding: 16px 20px 0; flex: 1; }
+.tool .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 500 13px/1.3 var(--f-display); color: var(--muted); }
+.tool .eyebrow::before { display: none; content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--light); box-shadow: 0 0 0 3px color-mix(in srgb, var(--light) 18%, transparent); }
+.tool .eyebrow .n { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tool h2 { font-size: 25px; line-height: 1.2; letter-spacing: -.005em; }
+.tool h2 a { color: inherit; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size .35s var(--ease-out); padding-bottom: 1px; }
+.tool:hover h2 a, .tool h2 a:focus-visible { background-size: 100% 1.5px; }
+.tool .line { margin: 6px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.tool .acts { position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 16px 20px 18px; }
+.tool .acts .btn, .tool .acts button { padding-left: 14px; padding-right: 14px; }
+.tool .acts .blank { margin-left: auto; color: var(--muted); font-size: 14px; text-decoration: none; padding: 6px 2px; }
+.tool .acts .blank:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.tool .exbtn svg { width: 14px; height: 14px; transition: transform .3s var(--ease-out); }
+.tool .exbtn[aria-expanded="true"] { border-color: var(--ink); }
+.tool .exbtn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.tool .go { width: 15px; height: 15px; }
+.btn.primary .go { transition: transform .25s var(--ease-out); }
+.btn.primary:hover .go { transform: translateX(3px); }
+/* the examples menu opens under the button, over the cards below */
+.exmenu { position: absolute; z-index: 40; left: 12px; right: 12px; top: calc(100% - 10px); max-height: min(380px, 60vh); overflow: auto; padding: 6px; background: var(--panel); border: 1px solid var(--rail); border-radius: 12px; box-shadow: var(--lift);
+  transform-origin: 30% 0; animation: ex-in .22s var(--ease-out); }
+@keyframes ex-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.exmenu a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; line-height: 1.3; animation: obx-in .25s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 18ms); }
+.exmenu a .nm { flex: 1; min-width: 0; }
+.exmenu a .g { flex: none; font: 600 10.5px/1 var(--f-display); letter-spacing: .04em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 4px 7px; }
+.exmenu a .go { flex: none; color: var(--accent); opacity: 0; transform: translateX(-6px); transition: opacity .15s, transform .22s var(--ease-out); }
+.exmenu a:hover, .exmenu a:focus-visible { background: var(--field); outline: none; }
+.exmenu a:hover .go, .exmenu a:focus-visible .go { opacity: 1; transform: none; }
+.exmenu a.feat .nm::after { content: "  · in the picture"; color: var(--muted); font-size: 13px; }
+/* entrance, once per section shown */
+@keyframes card-in { from { opacity: 0; transform: translateY(14px); } }
+.enter .tool { animation: card-in .7s var(--ease-out) both; animation-delay: calc(var(--ci, 0) * 80ms); }
+@keyframes fig-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fig-fade { from { opacity: 0; } }
+.enter .fig .light { stroke-dasharray: 1 1; animation: fig-draw 1.3s cubic-bezier(.45, 0, .2, 1) both; animation-delay: calc(var(--ci, 0) * 80ms + .25s); }
+.enter .fig .wash, .enter .fig .front { animation: fig-fade .9s ease-out both; animation-delay: calc(var(--ci, 0) * 80ms + .9s); }
+/* Learn switch in the app bar */
+.switch { gap: 9px; font-weight: 600; }
+.switch .tr { position: relative; width: 30px; height: 18px; border-radius: 999px; background: var(--rail); transition: background-color .2s; flex: none; }
+.switch .tr::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .25s var(--ease-out); }
+.switch[aria-checked="true"] .tr { background: var(--accent); }
+.switch[aria-checked="true"] .tr::after { transform: translateX(12px); }
+@media (max-width: 599px) { header.top .acts #exportall { display: none; } }
+.soonline { color: var(--muted); margin: 14px 0 0; font-size: 14.5px; }
+/* the main tool: PIC designer as a wide card, text beside its picture (stacked below 980 px); with Learn on the picture is a live ring */
+.toolrow.lead { grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
+.tool.hero { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 980px) { .tool.hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; } }
+@media (hover: hover) { .tool.hero:hover { transform: none; } }
+.hero .hx { position: relative; z-index: 3; padding: clamp(20px, 3vw, 36px) clamp(20px, 3vw, 36px) clamp(18px, 2.4vw, 30px); }
+.hero h2 { font-size: clamp(30px, 3.2vw, 40px); line-height: 1.1; }
+.hero h2 a { color: inherit; text-decoration: none; }
+.hero .sub { margin: 4px 0 0; font: 600 16px/1.35 var(--f-display); color: var(--muted); }
+.hero .lede { margin: 14px 0 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 54ch; }
+.hero .acts { padding: 20px 0 0; }
+.hero .acts .blank { margin-left: 6px; }
+.hero .meta { margin: 18px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.hero .meta code { font: 13px var(--f-mono); color: var(--ink); }
+.btn.big, button.big { min-height: 40px; padding: 8px 16px !important; font-size: 15px; }
+.hero .hside { min-width: 0; }
+.hero .hside > .fig { margin: 0 10px 10px; aspect-ratio: 2 / 1; }
+@media (min-width: 980px) { .hero .hside > .fig { margin: 12px 12px 12px 0; } }
+.demo { margin: 0 10px 10px; padding: 16px 18px 14px; background: var(--field); border: 1px solid var(--line); border-radius: 13px; display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 980px) { .demo { margin: 12px 12px 12px 0; } }
+.demo .dhead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font: 600 15px/1.3 var(--f-display); }
+.demo .dhead a { color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.demo .dhead a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.demo .chipv { width: 100%; height: auto; display: block; }
+.chipv .wgb { fill: none; stroke: var(--rail); stroke-width: 9; stroke-linecap: round; opacity: .55; }
+.chipv .lit { fill: none; stroke: var(--light); stroke-width: 3.5; stroke-linecap: round; transition: opacity .12s; }
+.chipv .obx-flow { stroke-width: 3.5; transition: opacity .12s; }
+.chipv text { font: 15px var(--f-display); fill: var(--muted); } .chipv text.sm { font-size: 13px; }
+.hspec { position: relative; height: 170px; }
+.hspec svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: ew-resize; }
+.hspec .gl { stroke: var(--grid); stroke-width: 1; } .hspec text { font: 12.5px var(--f-mono); fill: var(--muted); }
+.hspec .sline { fill: none; stroke: var(--light); stroke-width: 2; } .hspec .cur { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; opacity: .55; }
+.hspec .dot { fill: var(--panel); stroke: var(--light); stroke-width: 2.5; }
+.hsl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; font: 600 14px var(--f-display); }
+.hsl input { width: 100%; min-height: 44px; accent-color: var(--light); }
+.hsl output { font: 14px var(--f-mono); font-variant-numeric: tabular-nums; min-width: 10.5ch; text-align: right; }
+.reads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.reads div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.reads b { display: block; font: 600 26px/1.1 var(--f-mono); font-variant-numeric: tabular-nums; }
+.reads span { font-size: 13.5px; color: var(--muted); }
+.demo figcaption { font-size: 13px; line-height: 1.45; color: var(--muted); }
+@media (max-width: 599px) { .reads b { font-size: 22px; } .hsl { grid-template-columns: minmax(0, 1fr) auto; } .hsl > span { display: none; } .hspec { height: 150px; } }
+/* everything else, smaller, under its own heading */
+.explore { margin-top: 48px; }
+.shead { font-size: 24px; margin: 0; }
+.ssub { margin: 6px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; max-width: 68ch; }
+.sgrp { margin: 28px 0 12px; font: 600 16px/1.3 var(--f-display); color: var(--ink); }
+.explore .tool h3 { font-size: 21px; line-height: 1.2; }
+.explore .tool h3 a { color: inherit; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size .35s var(--ease-out); padding-bottom: 1px; }
+.explore .tool:hover h3 a, .explore .tool h3 a:focus-visible { background-size: 100% 1.5px; }
+.explore .tool .line { font-size: 14px; }
+@media (min-width: 980px) { .explore .toolrow { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; } }
+@media (min-width: 700px) and (max-width: 979px) { .explore .toolrow.n3 > .tool:last-child { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+.explore .fig { aspect-ratio: 5 / 2; }
+.explore .tool .body { padding: 14px 18px 0; } .explore .tool .acts { padding: 14px 18px 16px; }
+@media (max-width: 699px) { .explore { margin-top: 36px; } .explore > .shead, .explore > .ssub, .explore > .sgrp, .explore > .soonline { max-width: 520px; margin-left: auto; margin-right: auto; } .toolrow.lead .tool h2 { font-size: 26px; } }
+.soonline b { color: var(--ink); font-weight: 600; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* the title-card pictures (see FIG below) */
+.fig text { font: 15px var(--f-display); fill: var(--muted); }
+.fig .dots { fill: var(--rail); opacity: .55; }
+.fig .thin { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.fig .faint { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-linecap: round; }
+.fig .axis { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 10 4 2 4; opacity: .8; }
+.fig .front { fill: none; stroke: var(--light); stroke-width: 1.3; stroke-linecap: round; opacity: .6; }
+.fig .pad { fill: var(--panel); stroke: var(--ink); stroke-width: 1.4; }
+.fig .knob { fill: var(--panel); stroke: var(--ink); stroke-width: 1.4; }
+.fig text.s { font-size: 12.5px; }
+.fig .ink { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fig .body { fill: var(--field); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.fig .mirror { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
+.fig .light { fill: none; stroke: var(--light); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.fig .wash { fill: var(--light); fill-opacity: .13; stroke: none; }
+.fig .dash { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 6; }
+.fig .lay { fill: var(--field); stroke: var(--rail); stroke-width: .6; }
+.fig .layh { fill: color-mix(in srgb, var(--ink) 55%, var(--panel)); }
+.fig .flow { fill: none; stroke: var(--panel); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 3 21; opacity: .5; animation: fig-flow 1.4s linear infinite; transition: opacity .3s; }
+.enter .fig .flow { animation: fig-fade .6s ease-out calc(var(--ci, 0) * 80ms + 1.4s) both, fig-flow 1.4s linear infinite; }
+.tool:hover .fig .flow, .tool:focus-within .fig .flow { opacity: 1; }
+@keyframes fig-flow { to { stroke-dashoffset: -24; } }
+@media (prefers-reduced-motion: reduce) { .fig .flow { display: none; } }
+
+/* recent projects: a list by default; the grid shows the saved pictures */
+.recent { margin-top: 32px; }
+.rhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
+.rhead h2 { flex: 1; min-width: 160px; font-size: 19px; }
+.rhead .cnt { font: 400 14px var(--f-display); color: var(--muted); margin-left: 4px; }
+.rhead input[type=search] { width: min(230px, 100%); font-family: var(--f-display); }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 14px; }
+.pcard { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; transition: border-color .15s, background-color .15s; }
+.pcard:hover { border-color: var(--rail); }
+.pcard.on { z-index: 5; }
+.pcard a.open { display: block; color: inherit; text-decoration: none; }
+.pcard .pic { position: relative; aspect-ratio: 200 / 112; overflow: hidden; display: grid; place-items: center; border-bottom: 1px solid var(--line); }
+.pcard .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 6px 8px; display: block; }
+.pcard .pic .ph { font-size: 13px; color: var(--muted); }
+.pcard .glyph { display: none; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 8px; background: var(--accent-soft); }
+.pcard .glyph svg { display: block; width: 20px; height: 20px; fill: none; stroke: var(--light); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pcard .meta { display: block; padding: 8px 40px 9px 12px; min-width: 0; }
+.pcard .nm { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard .tl, .pcard .wh { font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+.pcard .tl::after { content: ", "; }
+.pcard .more { position: absolute; right: 6px; bottom: 11px; border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; padding: 4px 8px; min-height: 28px; }
+.pcard .more:hover, .pcard .more[aria-expanded="true"] { background: var(--field); color: var(--ink); }
+.pcard input.rn { width: 100%; font-weight: 600; font-family: var(--f-display); }
+.pgrid.list { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+.pgrid.list .pcard { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; transition: background-color .15s; }
+.pgrid.first .pcard { animation: obx-in .25s var(--ease) both; }
+.pgrid.list .pcard:first-child { border-top: 0; }
+.pgrid.list .pcard:hover { background: var(--field); }
+.pgrid.list .pcard a.open { display: flex; align-items: center; gap: 14px; padding: 0 50px 0 14px; min-height: 48px; }
+.pgrid.list .pcard .pic { display: none; }
+.pgrid.list .pcard .glyph { display: grid; }
+.pgrid.list .pcard .meta { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 170px 100px; align-items: center; gap: 14px; padding: 6px 0; }
+.pgrid.list .pcard .tl::after { content: none; }
+.pgrid.list .pcard .wh { text-align: right; }
+.pgrid.list .pcard .more { top: 50%; bottom: auto; transform: translateY(-50%); }
+@media (max-width: 599px) { .pgrid.list .pcard .meta { display: block; } .pgrid.list .pcard .nm { white-space: nowrap; } .pgrid.list .pcard .tl::after { content: ", "; } }
+.pgrid.list .empty { padding: 14px; }
+.menu { position: absolute; z-index: 30; right: 4px; bottom: 42px; display: flex; flex-direction: column; min-width: 160px; padding: 4px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--rail); animation: obx-in .16s var(--ease); }
+.pgrid.list .menu { bottom: auto; top: calc(100% - 6px); }
+.menu button { border: 0; background: transparent; justify-content: flex-start; font-weight: 500; }
+.menu button:hover, .menu button:focus-visible { background: var(--field); }
+.menu button.del { color: var(--bad); border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
+.empty { grid-column: 1 / -1; color: var(--muted); padding: 6px 0 10px; }
+.toast { position: fixed; z-index: 70; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px));
+  background: var(--tip-bg); color: var(--tip-ink); padding: 12px 16px; border-radius: var(--r); display: flex; gap: 12px; align-items: center; animation: obx-in .2s var(--ease); }
+.toast button { background: transparent; color: inherit; border-color: currentColor; }
+.foot { margin-top: 28px; font-size: 13.5px; color: var(--muted); text-align: center; }
+.foot a { color: inherit; }
+.warn { color: var(--bad); }
+</style>
+</head>
+<body>
+<header class="top">
+  <svg class="logo" viewBox="0 0 40 32" aria-hidden="true">
+    <path d="M3 9 L11 4 H25 L17 9 Z M17 9 L25 4 V22 L17 27 Z" fill="var(--field)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
+    <rect x="3" y="9" width="14" height="18" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M21 15 C24 9 26 9 28.5 15 S33 21 35.5 15 S38 11 39 12" fill="none" stroke="var(--light)" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <h1>OpticsBox</h1>
+  <div class="acts">
+    <button id="learnbtn" class="switch" role="switch" aria-checked="false" title="When on, guided examples open with a step-by-step walkthrough"><span class="tr" aria-hidden="true"></span>Learn</button>
+    <button id="importbtn" title="Open project or backup files (.json)">Import</button>
+    <button id="exportall" title="Every project in one .json file">Export all</button>
+    <button id="themebtn" class="icon" aria-label="Switch between the light and dark theme">◐</button>
+    <input type="file" id="importfile" accept=".json,application/json" multiple hidden>
+  </div>
+</header>
+<main>
+  <section id="toolrow" aria-label="Tools"></section>
+  <section class="recent" aria-labelledby="rtitle">
+    <div class="rhead">
+      <h2 id="rtitle">Recent projects <span class="cnt" id="pcount" hidden></span></h2>
+      <input type="search" id="q" placeholder="Search projects" aria-label="Search projects">
+      <select id="ftool" aria-label="Show projects from"><option value="">All tools</option></select>
+      <div class="seg" role="group" aria-label="Layout"><button data-lay="list" aria-pressed="true">List</button><button data-lay="grid" aria-pressed="false">Grid</button></div>
+    </div>
+    <div class="pgrid" id="projects"></div>
+  </section>
+</main>
+<p class="foot" id="foot">Projects are saved in this browser. <a href="https://github.com/UnixPenguin/opticsbox">Source on GitHub</a></p>
+<script id="obx-main">
+// ---------- OBX shell: projects, header, guided examples (shared; edit shell/obx-shell.js, then run tools/build.py) ----------
+// Every page carries an identical copy of this block inside its main script (so a page saved on its own still works).
+// Projects live in localStorage: "obx-projects" is the index [{id, tool, name, created, opened, thumb}], and
+// "obx-p:<id>" holds each project's data (whatever the tool saves). Everything is wrapped in try/catch, so the pages
+// still work, without saving, when storage is blocked.
+const OBX = (() => {
+  const TOOLS = {
+    chip: {name: "PIC designer", page: "OpticsBox.html", icon: "▭", group: "pic"},
+    rfchip: {name: "RF → chip designer", page: "rfchip.html", icon: "⇄", group: "pic"},
+    rflink: {name: "Laser-to-chip RF link", page: "rflink.html", icon: "∿", group: "pic"},
+    // free-space optics: learning tools, like the two RF pages; the home page puts PIC designer first on its own
+    beams: {name: "Beams & cavities", page: "beams.html", icon: "◎", group: "fso"},
+    align: {name: "Alignment", page: "align.html", icon: "⌖", group: "fso"},
+    film: {name: "Thin films", page: "thinfilm.html", icon: "≡", group: "fso"},
+    lattice: {name: "Lattice explorer", page: "lattice.html", icon: "⬡", group: "fso", soon: true},     // soon: "coming soon", not published
+  };
+  const live = k => !!TOOLS[k] && !TOOLS[k].soon && !TOOLS[k].hidden;
+  const IDX = "obx-projects", KEY = id => "obx-p:" + id, CUR = tool => "obx-current-" + tool;
+  let ok = true;
+  const ls = {
+    get(k) { try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { ok = false; return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+  try { const t = "obx-test"; localStorage.setItem(t, "1"); localStorage.removeItem(t); } catch (e) { ok = false; }
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const list = () => { const a = ls.get(IDX); return Array.isArray(a) ? a.filter(p => p && p.id && TOOLS[p.tool]) : []; };
+  const setList = a => ls.set(IDX, a);
+  const meta = id => list().find(p => p.id === id) || null;
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function create(tool, name, data, thumb) {
+    const id = newId(), now = Date.now();
+    ls.set(KEY(id), data);
+    setList([{id, tool, name: name || "Untitled", created: now, opened: now, thumb: thumb || ""}, ...list()]);
+    return id;
+  }
+  function patch(id, f) { const a = list(), p = a.find(q => q.id === id); if (!p) return null; f(p); setList(a); return p; }
+  const api = {
+    TOOLS, esc, live,
+    get available() { return ok; },
+    list, meta,
+    load: id => ls.get(KEY(id)),
+    create,
+    save(id, data, thumb) { if (!id) return; ls.set(KEY(id), data); patch(id, p => { p.opened = Date.now(); if (thumb != null) p.thumb = thumb; }); },
+    rename(id, name) { name = String(name || "").trim().slice(0, 120); if (name) patch(id, p => p.name = name); },
+    touch(id) { patch(id, p => p.opened = Date.now()); },
+    duplicate(id) { const p = meta(id); if (!p) return null; return create(p.tool, p.name + " (copy)", ls.get(KEY(id)), p.thumb); },
+    remove(id) { ls.del(KEY(id)); setList(list().filter(p => p.id !== id)); },
+    url: (tool, id, extra) => TOOLS[tool].page + (id ? "?p=" + encodeURIComponent(id) : "") + (extra || ""),
+    // ---- files: one project, or all of them as a backup ----
+    exportOne(id) { const p = meta(id); return p && {format: "opticsbox-project", version: 1, project: {...p, data: ls.get(KEY(id))}}; },
+    exportAll() { return {format: "opticsbox-backup", version: 1, saved: new Date().toISOString(), projects: list().map(p => ({...p, data: ls.get(KEY(p.id))}))}; },
+    importFile(obj) {      // returns the ids of the projects added (always as new projects, nothing is overwritten)
+      const items = obj && obj.format === "opticsbox-project" ? [obj.project] : obj && obj.format === "opticsbox-backup" && Array.isArray(obj.projects) ? obj.projects : null;
+      if (!items) throw new Error("This is not an OpticsBox project file.");
+      const ids = [];
+      for (const it of items.slice().reverse()) if (it && TOOLS[it.tool] && it.data != null) {
+        const id = create(it.tool, it.name, it.data, typeof it.thumb === "string" && it.thumb.length < 60000 ? it.thumb : "");
+        ids.push(id);
+      }
+      return ids;
+    },
+    download(name, text, type = "application/json") {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    },
+    fileName: (name, ext = ".json") => (String(name || "project").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "project") + ext,
+    // A page opened inside a frame (claude.ai) or saved as a single file has no landing page next to it.
+    get home() { try { return window.top === window && !window.OBX_START; } catch (e) { return false; } },
+    // ---- opening a page: which project? ----
+    // ?p=<id> opens that project; ?new=<template> (or ?new=blank) makes a new one; otherwise the tool's last project.
+    // opts.template(tid) → {name, data} | null, opts.blank() → {name, data}, opts.incoming() → {name, data} | null
+    // (e.g. a share link), opts.legacy() → {name, data} | null (state saved before projects existed).
+    boot(tool, opts) {
+      const q = new URLSearchParams(location.search);
+      let id = null, made = null, tid = null;
+      const make = (src, t) => { made = src; tid = t || null; id = create(tool, src.name, src.data, ""); };
+      const inc = opts.incoming && opts.incoming();
+      if (inc) make(inc);
+      else if (q.get("new")) { tid = q.get("new"); make((tid !== "blank" && opts.template && opts.template(tid)) || opts.blank(), tid); }
+      else if (q.get("p") && meta(q.get("p")) && ls.get(KEY(q.get("p"))) != null) id = q.get("p");
+      else {
+        const cur = ls.get(CUR(tool));
+        if (cur && meta(cur) && ls.get(KEY(cur)) != null) id = cur;
+        else { const old = opts.legacy && opts.legacy(); make(old || opts.blank()); }
+      }
+      ls.set(CUR(tool), id); api.touch(id);
+      if (ok && (q.get("p") !== id || q.get("new"))) { try { history.replaceState(null, "", location.pathname + "?p=" + encodeURIComponent(id)); } catch (e) {} }
+      return {id, data: made ? made.data : ls.get(KEY(id)), isNew: !!made, template: tid};
+    },
+    // ---- header: home link, tool name, editable project name, export ----
+    header(el, tool, id, onExport) {
+      if (!el) return;
+      const p = meta(id), T = TOOLS[tool];
+      el.classList.add("obx-bar");
+      el.innerHTML = (api.home ? `<a class="obx-home" href="index.html" title="All tools and projects">⌂ Home</a><span class="obx-sep" aria-hidden="true">›</span>` : "") +
+        `<span class="obx-tool">${esc(T.name)}</span><span class="obx-sep" aria-hidden="true">›</span>` +
+        `<input class="obx-name" aria-label="Project name" maxlength="120" value="${esc(p ? p.name : "Untitled")}">` +
+        `<button type="button" class="obx-exp" title="Save this project as a .json file (open it again from the OpticsBox home page)">Export</button>` +
+        (ok ? "" : `<span class="obx-warn" title="The browser is blocking storage, so nothing is kept after you close the page. Use Export.">not saved</span>`);
+      const inp = el.querySelector(".obx-name");
+      inp.addEventListener("change", () => { api.rename(id, inp.value); const m = meta(id); if (m) inp.value = m.name; });
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });
+      el.querySelector(".obx-exp").onclick = () => { if (onExport) return onExport(); const f = api.exportOne(id); if (f) api.download(api.fileName(f.project.name), JSON.stringify(f, null, 1)); };
+    },
+    // ---- guided examples: {name, steps: [{text, el?: selector to highlight, act?: fn, actLabel?, enter?: fn run when the step shows}]} ----
+    // Next runs a step's "Show me" change if it hasn't been made yet, so later steps can rely on it (each change runs once).
+    tour(guide) {
+      api.endTour();
+      let i = 0;
+      const done = new Set();
+      const box = document.createElement("div"); box.className = "obx-tour"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Guided example: " + guide.name);
+      document.body.appendChild(box);
+      const clear = () => document.querySelectorAll(".obx-hl").forEach(e => e.classList.remove("obx-hl"));
+      const run = k => { const s = guide.steps[k]; if (!s.act || done.has(k)) return; done.add(k); try { s.act(); } catch (e) { console.error(e); } };
+      const show = () => {
+        const s = guide.steps[i], last = i === guide.steps.length - 1; clear();
+        box.innerHTML = `<div class="obx-tour-h"><b>${esc(guide.name)}</b><span>${i + 1} / ${guide.steps.length}</span><button type="button" class="obx-x" aria-label="Close the walkthrough">✕</button></div>
+          <div class="obx-tour-t" aria-live="polite">${s.text}</div>
+          <div class="obx-tour-b">${s.act ? `<button type="button" class="obx-act" ${done.has(i) ? "disabled" : ""}>${done.has(i) ? "Done ✓" : esc(s.actLabel || "Show me")}</button>` : ""}<span style="flex:1"></span>
+          <button type="button" class="obx-back" ${i ? "" : "disabled"}>Back</button><button type="button" class="obx-next primary" title="${s.act && !done.has(i) ? "Makes this step's change, then goes on" : ""}">${last ? "Done" : s.act && !done.has(i) ? "Apply & next" : "Next"}</button></div>`;
+        box.querySelector(".obx-x").onclick = api.endTour;
+        box.querySelector(".obx-back").onclick = () => { if (i) { i--; show(); } };
+        box.querySelector(".obx-next").onclick = () => { run(i); if (!last) { i++; show(); } else api.endTour(); };
+        const a = box.querySelector(".obx-act"); if (a) a.onclick = () => { run(i); a.textContent = "Done ✓"; a.disabled = true; const n = box.querySelector(".obx-next"); if (!last) n.textContent = "Next"; n.focus({preventScroll: true}); };
+        if (s.enter) { try { s.enter(); } catch (e) { console.error(e); } }      // e.g. switch to the tab the step talks about
+        const t = s.el && document.querySelector(s.el);
+        // on a phone the box covers the bottom of the screen, so bring the highlighted part to the middle
+        if (t) { t.classList.add("obx-hl"); try { t.scrollIntoView({block: innerWidth < 700 ? "center" : "nearest", behavior: "smooth"}); } catch (e) {} }
+        box.querySelector(".obx-next").focus({preventScroll: true});      // keep the keyboard in the box after the rebuild
+      };
+      const onKey = e => { if (e.key === "Escape") api.endTour(); };
+      document.addEventListener("keydown", onKey);
+      api.endTour = () => { clear(); box.remove(); document.removeEventListener("keydown", onKey); api.endTour = () => {}; };
+      show();
+    },
+    endTour() {},
+    // ---- Learn mode (home page switch, off by default): guided examples start their walkthrough on opening only when it
+    // is on; otherwise the page's Guide button gets a short pulse so the walkthrough is one click away ----
+    get learn() { return ls.get("obx-learn") === true; },
+    set learn(v) { ls.set("obx-learn", !!v); },
+    autoTour(start) {
+      if (api.learn) return start();
+      const b = document.getElementById("guidebtn"); if (!b) return;
+      b.classList.remove("obx-nudge"); void b.offsetWidth; b.classList.add("obx-nudge");
+      b.addEventListener("animationend", () => b.classList.remove("obx-nudge"), {once: true});
+    },
+  };
+  const css = document.createElement("style");
+  // Look: the header is a plain breadcrumb and the walkthrough a bordered card; colours come from each page's tokens.
+  css.textContent = `.obx-bar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 14px; color: var(--muted); min-width: 0; max-width: 100%; }
+.obx-bar .obx-home { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--rail); text-underline-offset: 3px; padding: 2px 4px 2px 0; }
+.obx-bar .obx-home:hover { color: var(--accent); text-decoration-color: currentColor; }
+.obx-bar .obx-tool { padding: 0 2px; white-space: nowrap; }
+.obx-bar .obx-sep { opacity: .55; }
+.obx-bar .obx-name { font: 600 14px/1.3 var(--f-display); color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 3px 6px; width: min(240px, 52vw); }
+.obx-bar .obx-name:hover { border-color: var(--line); background: var(--panel); }
+.obx-bar .obx-name:focus { border-color: var(--accent); background: var(--panel); outline: none; }
+.obx-bar .obx-exp { font-size: 13px; padding: 2px 10px; border-radius: 4px; }
+.obx-bar .obx-warn { color: var(--bad); font-size: 13px; padding: 0 6px; }
+header.top .brand div:has(> h1) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+@media (max-width: 599px) { header.top:has(.obx-bar) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.obx-hl { outline: 2px solid var(--accent) !important; outline-offset: 3px; border-radius: 3px; }
+@media (max-width: 520px) { .obx-bar .obx-tool { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; } }
+.obx-tour { position: fixed; z-index: 90; right: 16px; bottom: 16px; width: min(380px, calc(100vw - 32px)); color: var(--ink); overflow: hidden;
+  background: var(--panel); border: 1px solid var(--ink); border-radius: 8px; padding: 14px 16px 13px; font: 15px/1.5 var(--f-display);
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / .45); animation: obx-tour-in .34s var(--ease-out); }
+@keyframes obx-tour-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+.obx-tour-t { animation: obx-in .25s var(--ease-out); }
+.obx-tour-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.obx-tour-h b { flex: 1; font: 600 15px/1.35 var(--f-head); }
+.obx-tour-h span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.obx-tour .obx-x { border: 0; background: transparent; color: var(--muted); padding: 2px 6px; }
+.obx-tour .obx-x:hover { color: var(--ink); background: var(--field); }
+.obx-tour-t { margin-bottom: 12px; } .obx-tour-t b { color: var(--accent); }
+.obx-tour-b { display: flex; gap: 6px; align-items: center; }
+.obx-tour-b button { border-radius: 4px; }
+.obx-tour-b button:disabled { opacity: .5; cursor: default; }
+@keyframes obx-nudge { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 4px var(--accent-soft), 0 0 0 5px var(--accent); } }
+.obx-nudge { animation: obx-nudge 1.1s var(--ease-out) .5s 2; border-color: var(--accent); }`;
+  document.head.appendChild(css);
+  // Sliding highlight under the pressed button of every .seg (CSS in obx-ui.css). Pages only set aria-pressed; this
+  // follows those changes, re-measures after clicks, resizes and font loading, and leaves hidden or empty segs alone.
+  const segPill = seg => {
+    const on = seg.querySelector(':scope > button[aria-pressed="true"]');
+    if (!on || !on.offsetWidth) { seg.classList.remove("obx-slide", "obx-slide-on"); return; }
+    const first = !seg.classList.contains("obx-slide");
+    seg.classList.add("obx-slide");      // positioned first, so the offsets below are measured from the seg itself
+    for (const [k, v] of [["--sx", on.offsetLeft], ["--sy", on.offsetTop], ["--sw", on.offsetWidth], ["--sh", on.offsetHeight]]) seg.style.setProperty(k, v + "px");
+    if (first) requestAnimationFrame(() => requestAnimationFrame(() => seg.classList.add("obx-slide-on")));
+  };
+  // the same for tab bars: the underline under the selected tab slides (in the tab's family colour, --fam, when it has one)
+  const tabPill = bar => {
+    const on = bar.querySelector(':scope > button[aria-selected="true"]');
+    if (!on || !on.offsetWidth) { bar.classList.remove("obx-slide", "obx-slide-on"); return; }
+    const first = !bar.classList.contains("obx-slide");
+    bar.classList.add("obx-slide");
+    bar.style.setProperty("--tx", on.offsetLeft + "px"); bar.style.setProperty("--tw", on.offsetWidth + "px");
+    bar.style.setProperty("--tabc", getComputedStyle(on).getPropertyValue("--fam").trim() || "var(--ink)");
+    if (first) requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add("obx-slide-on")));
+  };
+  const segAll = () => { document.querySelectorAll(".seg").forEach(segPill); document.querySelectorAll(".tabs").forEach(tabPill); };
+  let segQueued = false;
+  const segSoon = () => { if (segQueued) return; segQueued = true; requestAnimationFrame(() => { segQueued = false; segAll(); }); };
+  try {
+    // aria-pressed changes, or a seg whose buttons were replaced (childList on the .seg itself; big redraws elsewhere are skipped cheaply)
+    new MutationObserver(ms => { for (const m of ms) { const t = m.target; if (m.type === "childList" ? t.classList && (t.classList.contains("seg") || t.classList.contains("tabs")) : t.closest && t.closest(".seg, .tabs")) { segSoon(); return; } } })
+      .observe(document.documentElement, {subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed", "aria-selected"]});
+  } catch (e) {}
+  addEventListener("click", segSoon, true); addEventListener("keyup", segSoon, true); addEventListener("resize", segSoon);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", segSoon); else segSoon();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(segSoon).catch(() => {});
+  // entrance, once per page load: the page's top-level panels rise in, a few at a time (CSS .obx-enter; off with reduced motion)
+  const enter = () => {
+    const ps = [...document.querySelectorAll(".panel, .stage")].filter(p => !p.parentElement.closest(".panel, .stage") && p.offsetParent !== null).slice(0, 12);
+    ps.forEach((p, i) => { p.style.setProperty("--en", i); p.classList.add("obx-enter"); p.addEventListener("animationend", function done(e) { if (e.target !== p) return; p.classList.remove("obx-enter"); p.removeEventListener("animationend", done); }); });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => requestAnimationFrame(enter)); else requestAnimationFrame(enter);
+  return api;
+})();
+// ---------- end of OBX shell ----------
+// ---------- landing page ----------
+const $ = s => document.querySelector(s), esc = OBX.esc;
+// A shared link made before the home page existed points here (…/#c=…): pass it on to the chip tool.
+if (location.hash.startsWith("#c=")) location.replace(OBX.TOOLS.chip.page + location.hash);
+// ---------- title-card pictures ----------
+// One idea per picture, large and plain: ink for hardware, --light for light. Schematic, not to scale. The thin "flow"
+// copies of the light paths only show while the card is hovered or focused.
+let figN = 0;
+const svg = body => { const id = "dots" + (++figN); return `<svg viewBox="0 0 400 200" aria-hidden="true"><defs><pattern id="${id}" width="20" height="20" patternUnits="userSpaceOnUse"><circle class="dots" cx="10" cy="10" r="1.1"/></pattern></defs><rect width="400" height="200" fill="url(#${id})"/>${body}</svg>`; };
+const path = (cls, d) => `<path class="${cls}" d="${d}"/>`;
+const lit = d => `<path class="light" pathLength="1" d="${d}"/>` + path("flow", d);      // pathLength 1: the light is drawn on (CSS fig-draw)
+const txt = (x, y, s, a = "middle", c = "") => `<text x="${x}" y="${y}" text-anchor="${a}"${c ? ` class="${c}"` : ""}>${s}</text>`;
+// a grating coupler at a waveguide end: three short arcs opening away from the chip (dir -1 = left end, +1 = right end)
+const grating = (x, y, dir) => [0, 1, 2].map(i => { const X = x + dir * (4 + 4 * i), h = 6 + 2 * i; return `<path class="thin" d="M${X} ${y - h}Q${X + dir * 3} ${y} ${X} ${y + h}"/>`; }).join("");
+const FIG = {
+  // a ring beside one arm of a Mach-Zehnder interferometer
+  // (gratings at the ends, a heater with contact pads on the lower arm; schematic, not to scale)
+  chip: () => svg(`<rect class="body" x="176" y="135" width="48" height="14" rx="2"/>` + path("thin", "M186 149V158M214 149V158") +
+    `<rect class="pad" x="178" y="158" width="16" height="12" rx="1.5"/><rect class="pad" x="206" y="158" width="16" height="12" rx="1.5"/>` +
+    lit("M36 78H66C84 78 90 102 108 102H128C146 102 152 78 170 78H230C248 78 254 102 272 102H292C310 102 316 78 334 78H364") +
+    lit("M36 142H66C84 142 90 118 108 118H128C146 118 152 142 170 142H230C248 142 254 118 272 118H292C310 118 316 142 334 142H364") +
+    `<circle class="light" pathLength="1" cx="200" cy="49" r="23"/>` + grating(36, 78, -1) + grating(36, 142, -1) + grating(364, 78, 1) + grating(364, 142, 1) +
+    txt(36, 60, "in") + txt(364, 60, "out") + txt(236, 34, "ring", "start", "s") + txt(118, 92, "coupler", "middle", "s") + txt(200, 188, "heater", "middle", "s")),
+  // an RF signal goes onto the light, two rings shape it, the detector turns it back into RF with a pass band
+  rfchip: () => svg(path("ink", "M38 40q6-14 12 0t12 0t12 0M56 50V76M50 69l6 8l6-8") + `<rect class="body" x="30" y="80" width="56" height="40" rx="4"/>` + path("thin", "M38 92H78M38 108H78") +
+    `<rect class="body" x="140" y="44" width="150" height="104" rx="8"/>` + lit("M8 100H322") +
+    `<circle class="light" pathLength="1" cx="190" cy="79" r="18"/><circle class="light" pathLength="1" cx="244" cy="79" r="18"/>` +
+    `<path class="body" d="M322 82H330A18 18 0 0 1 330 118H322Z"/>` + path("thin", "M340 118V132M334 132H346") +
+    path("ink", "M346 70H352C358 70 360 66 362 52C364 38 366 38 368 52C370 66 372 70 378 70H392") + path("thin", "M346 72H392") +
+    txt(58, 140, "modulator") + txt(215, 168, "chip") + txt(334, 152, "detector") + txt(56, 28, "RF in", "middle", "s") + txt(370, 30, "RF out", "middle", "s") + txt(217, 124, "rings", "middle", "s")),
+  // laser, lens, a chip with a modulator driven by RF, detector
+  rflink: () => svg(`<rect class="body" x="30" y="78" width="46" height="44" rx="4"/>` + path("thin", "M40 122V132M66 122V132M34 132H72") + path("ink", "M76 94V106") +
+    path("wash", "M76 88L116 76L166 100L116 124L76 112Z") +
+    `<path class="body" d="M116 70Q132 100 116 130Q100 100 116 70Z"/>` + path("thin", "M116 130V146M108 146H124") + `<rect class="body" x="166" y="58" width="148" height="84" rx="8"/>` +
+    path("thin", "M166 94L184 98.5V101.5L166 106") +
+    `<rect class="pad" x="222" y="66" width="42" height="7" rx="1.5"/><rect class="pad" x="222" y="127" width="42" height="7" rx="1.5"/><rect class="pad" x="222" y="96.5" width="42" height="7" rx="1.5"/>` +
+    lit("M76 100H192C208 100 210 82 226 82H260C276 82 278 100 294 100H338") + lit("M192 100C208 100 210 118 226 118H260C276 118 278 100 294 100") +
+    path("ink", "M214 28q7-16 14 0t14 0t14 0t14 0M242 36V62M236 55l6 8l6-8") + `<path class="body" d="M338 82H346A18 18 0 0 1 346 118H338Z"/>` + path("thin", "M356 118V132M350 132H362") +
+    txt(53, 166, "laser") + txt(116, 166, "lens", "middle", "s") + txt(240, 166, "chip") + txt(348, 166, "detector") + txt(296, 32, "RF")),
+  // the beam held between two curved mirrors
+  // (wavefronts are flat at the waist and curve to match each mirror; a little light leaks out through the right one)
+  beams: () => svg(path("axis", "M40 90H360") + path("wash", "M82.8 62Q200 104 317.2 62Q324.8 90 317.2 118Q200 76 82.8 118Q75.2 90 82.8 62Z") +
+    path("wash", "M334 84L392 72V108L334 96Z") + path("front", "M334 90H390") +
+    lit("M82.8 62Q200 104 317.2 62") + lit("M82.8 118Q200 76 317.2 118") +
+    path("front", "M108 67.4Q100 90 108 112.6M141 77.5Q137 90 141 102.5M200 83V97M259 77.5Q263 90 259 102.5M292 67.4Q300 90 292 112.6") +
+    path("mirror", "M92 38Q66 90 92 142M308 38Q334 90 308 142") + `<rect class="body" x="58" y="62" width="10" height="56" rx="2"/><rect class="body" x="332" y="62" width="10" height="56" rx="2"/>` +
+    path("thin", "M63 118V150M55 150H71M337 118V150M329 150H345") + path("faint", "M206 83V70M206 97V110") + txt(214, 66, "w₀", "start", "s") +
+    txt(78, 174, "mirror") + txt(322, 174, "mirror") + txt(200, 174, "laser beam") + txt(376, 128, "out", "middle", "s")),
+  // two steering mirrors and a target: the reference beam hits it, the drifted one (dashed) misses
+  // (kinematic mounts behind the mirrors; irises on the last leg: the reference passes both, the drifted beam clips the first)
+  align: () => svg(`<rect class="body" x="34" y="122" width="52" height="34" rx="4"/>` + path("thin", "M42 156V164M78 156V164M36 164H84") +
+    `<circle class="ink" cx="334" cy="56" r="18"/><circle class="ink" cx="334" cy="56" r="7"/>` + path("thin", "M334 74V92M326 92H342") +
+    path("thin", "M122 160L148 134M104 61L130 35") + `<circle class="knob" cx="150" cy="148" r="4"/><circle class="knob" cx="136" cy="162" r="4"/><circle class="knob" cx="102" cy="47" r="4"/><circle class="knob" cx="116" cy="33" r="4"/>` +
+    path("dash", "M126 139L133.6 48.4L206 42.3") + lit("M86 139H126V56H334") + path("mirror", "M113 152L139 126M113 69L139 43") + `<circle cx="334" cy="56" r="3.5" fill="var(--light)"/>` +
+    path("ink", "M206 36V50M206 62V76M266 36V50M266 62V76") + path("thin", "M206 76V88M200 88H212M266 76V88M260 88H272") + `<circle cx="206" cy="43" r="2.5" fill="var(--muted)"/>` +
+    txt(60, 182, "laser") + txt(334, 108, "target") + txt(170, 30, "drifted") + txt(236, 104, "irises", "middle", "s") + txt(166, 170, "M1", "start", "s") + txt(88, 30, "M2", "end", "s")),
+  // a quarter-wave stack on glass: light comes in, most of it reflects (the partial reflections from deeper layers are
+  // drawn faint), a little goes through and bends in the coating and the glass. Layers alternate high (dark) and low index.
+  film: () => { let y = 92, h = ""; for (let i = 0; i < 9; i++) { const t = i % 2 ? 6 : 4.5; h += `<rect x="96" y="${y}" width="268" height="${t}" class="${i % 2 ? "lay" : "layh"}"/>`; y += t; }
+    return svg(`<rect class="body" x="96" y="${y}" width="268" height="${176 - y}" rx="2"/>` + h + path("thin", "M96 92H364") +
+      path("front", "M214 101L300 45M218 109L292 61") + lit("M124 18L210 92") + lit("M210 92L296 18") + lit("M210 92L218 133L240 176L252 198") +
+      path("faint", "M210 52V92") + txt(88, 116, "coating", "end", "s") + txt(88, 158, "substrate", "end", "s") + txt(118, 14, "in", "end", "s") + txt(306, 14, "R", "start") + txt(262, 196, "T", "start")); },
+};
+// The tools and their examples. Guided examples open with a step-by-step walkthrough.
+// Each tool page builds the example from its id (?new=<id>); "blank" is an empty project.
+const SHORT = Object.fromEntries(Object.entries(OBX.TOOLS).map(([k, T]) => [k, T.name]));      // the tools' own names, as on their cards
+// PIC designer is the main tool and stands alone at the top. The others are for exploring and learning (simpler models,
+// assumptions labelled on each page), grouped by the family each one names in the shell's TOOLS.
+const LEAD = "chip";
+const ALLGROUPS = {pic: {name: "Microwave photonics on a chip"}, fso: {name: "Free-space optics"}};
+const CATALOG = {
+  rfchip: {line: "Ask for an RF filter, delay, phase shift, frequency meter or oscillator; get the chip that does it, with its RF response.",
+    examples: [["bandpass", "Band-pass filter at 10 GHz", 1], ["notch", "Deep notch by sideband cancellation", 1], ["ttd", "True time delay for a phased array", 1], ["phase", "90° broadband phase shifter", 1],
+      ["ifm", "Frequency measurement with two power meters", 1], ["oeo", "Integrated optoelectronic oscillator", 1], ["fir", "Eight-tap transversal filter", 1], ["fourtap", "Four-tap filter: two MZIs and a coupler", 1],
+      ["ssbnotch", "Conventional single-sideband notch"], ["silicon", "Band-pass on silicon (loss-limited)"]]},
+  rflink: {line: "Couple a laser into a chip, drive its modulator with RF and read off the link gain, noise and dynamic range, or mix RF with an LO.",
+    examples: [["silicon", "Silicon photonic link", 1], ["align", "Laser-to-waveguide alignment", 1], ["hetero", "Hybrid vs heterogeneous integration", 1], ["mixer", "Photonic microwave mixer", 1], ["lownoise", "Low-Vπ, high-power link"]]},
+  chip: {line: "Drop couplers, rings and gratings onto waveguides; see the spectrum, the light inside and every matrix.",
+    examples: [["mzi", "Mach–Zehnder interferometer", 1], ["fp", "Fabry–Pérot cavity", 1], ["ringnotch", "Ring resonator filter", 1], ["fano", "Fano resonance (ring in an MZI)", 1],
+      ["pulsering", "Short pulse through a ring", 1], ["adddrop", "Add-drop channel filter"], ["michelson", "Michelson interferometer"], ["circulator", "Non-reciprocal circulator"], ["isolator", "Optical isolator (non-reciprocal MZI)", 1], ["pshift", "Phase-shifted Bragg grating"],
+      ["siring", "Silicon ring near critical coupling"], ["dmzi", "Double MZI: perfect switch from imperfect couplers", 1], ["mesh3", "Programmable 3×3 MZI mesh", 1], ["ifmfano", "Fano resonator: grating cavity + ring", 1], ["fourtap", "Two cascaded MZIs (ΔL, 2ΔL)", 1]]},
+  beams: {line: "Gaussian beams through lenses and mirrors: waists, cavity modes, stability and mode matching.",
+    examples: [["focus", "Focusing a collimated beam", 1], ["telescope", "Beam expander (telescope)", 1], ["collimate", "Collimating a diverging beam", 1],
+      ["stability", "Stable vs unstable resonator", 1], ["confocal", "Confocal cavity", 1], ["modematch", "Mode matching into a cavity", 1], ["finesse", "Linewidth, finesse and coupling", 1],["brewster", "Ti:sapphire cavity: Brewster crystal and fold angle", 1], ["stabscan", "Stability zones and mirror tilt", 1], ["modelocked", "Mode-locked laser cavity", 1], ["folded", "Folded cavity (astigmatism)"]]},
+  align: {line: "Save a reference, calibrate two steering mirrors, then walk a drifted beam back onto it.",
+    examples: [["walkthrough", "Save, calibrate, recover from drift", 1], ["pulsed", "Pulsed laser: many mirrors", 1], ["fiber", "Fiber coupling tolerances", 1], ["cavitymis", "Cavity misalignment and modes", 1]]},
+  film: {line: "Stack coating layers on glass: anti-reflection coats, dielectric mirrors and filters, with the field inside.",
+    examples: [["glass", "Bare glass: Fresnel and Brewster", 1], ["ar1", "Single-layer AR (MgF₂ on BK7)", 1], ["hr", "Quarter-wave mirror (HL)⁸H", 1], ["bandpass", "Fabry–Pérot bandpass filter", 1],
+      ["vcoat", "V-coat AR at 1064 nm"], ["mirror45", "Mirror at 45°: s and p"]]},
+  lattice: {line: "How a laser pulse moves atoms, in 3D.",
+    examples: [["bi-phonon", "Bismuth A1g coherent phonon", 1], ["si-melt", "Non-thermal melting of silicon", 1], ["cw-heat", "CW heating and thermal strain", 1]]},
+};
+const SHOWS = {chip: "fano", rfchip: "notch", rflink: "silicon", beams: "stability", align: "walkthrough", film: "hr"};      // the example each figure opens (marked in the menu)
+function drawTools() {
+  const live = Object.entries(OBX.TOOLS).filter(([k]) => OBX.live(k) && CATALOG[k]);
+  const GO = `<svg class="go" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const CHEV = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const card = ([k, T], ci, lead) => {
+    const ex = CATALOG[k].examples, guided = ex.filter(e => e[2]).length, show = ex.find(e => e[0] === SHOWS[k]);
+    return `<article class="tool" data-tool="${k}" style="--ci:${ci}">
+      <a class="fig" href="${esc(T.page)}?new=${SHOWS[k]}" title="Open: ${esc(show[1])}" tabindex="-1" aria-hidden="true">${FIG[k]()}<span class="open">${esc(show[1].replace(/ \(.*\)$/, ""))}<svg viewBox="0 0 16 16"><path d="M5 11l6-6M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>
+      <div class="body">
+        <p class="eyebrow"><span class="n">${ex.length} examples<span class="gn">${guided ? ` · ${guided} guided` : ""}</span></span></p>
+        <${lead ? "h2" : "h3"}><a href="${esc(T.page)}">${esc(T.name)}</a></${lead ? "h2" : "h3"}>
+        <p class="line">${esc(CATALOG[k].line || "")}</p>
+      </div>
+      <div class="acts"><a class="btn primary" href="${esc(T.page)}" aria-label="Open ${esc(T.name)}">Open ${GO}</a>
+        <button type="button" class="exbtn" aria-haspopup="true" aria-expanded="false" data-tool="${k}">Examples ${CHEV}</button>
+        <a class="blank" href="${esc(T.page)}?new=blank" aria-label="Start blank: ${esc(T.name)}">Start blank</a></div>
+    </article>`;
+  };
+  const lead = live.find(([k]) => k === LEAD), rest = live.filter(([k]) => k !== LEAD);
+  let ci = 0;
+  const groups = Object.keys(ALLGROUPS).map(g => {
+    const cards = rest.filter(([, T]) => T.group === g);
+    const soon = Object.entries(OBX.TOOLS).filter(([, T]) => T.soon && T.group === g).map(([k, T]) => `<b>${esc(T.name)}</b> is coming soon: ${esc(CATALOG[k].line.charAt(0).toLowerCase() + CATALOG[k].line.slice(1))}`).join(" ");
+    if (!cards.length) return "";
+    return `<p class="sgrp">${esc(ALLGROUPS[g].name)}</p><div class="toolrow${cards.length === 3 ? " n3" : ""}">${cards.map(c => card(c, ci++)).join("")}</div>${soon ? `<p class="soonline">${soon}</p>` : ""}`;
+  }).join("");
+  if (lead) ci++;
+  $("#toolrow").innerHTML = (lead ? `<div class="toolrow lead">${heroHTML()}</div>` : "") +
+    (groups ? `<div class="explore"><h2 class="shead">Explore and learn</h2><p class="ssub">Smaller tools for getting a feel for the ideas behind the chips and the optics around them. They use simpler models than PIC designer, and each page says what it assumes.</p>${groups}</div>` : "");
+  const tr = $("#toolrow"); tr.classList.remove("enter"); void tr.offsetWidth; tr.classList.add("enter");
+  drawHeroSide();
+}
+// ---- the PIC designer hero: a live silicon ring, computed with PIC designer's own ring formula and settings ----
+// (OpticsBox.html: betaOf with a group index, wgGain, ringS, ringLen snapping the length to a resonance; preset "siring").
+const HERO = {n: 2.44, ng: 4.2, loss: 2, l0: 1550, k: 0.0547723, L0: 62.8319, span: 50};      // loss dB/cm, span ±pm
+{
+  const b0 = 2 * Math.PI * HERO.n / (HERO.l0 * 1e-9) * 1e-6, m = Math.max(1, Math.round(b0 * HERO.L0 / (2 * Math.PI)));
+  HERO.L = 2 * Math.PI * m / b0;                                                    // µm, resonant at l0
+  HERO.fsr = HERO.l0 * HERO.l0 / (HERO.ng * HERO.L * 1e3);                          // nm
+}
+function heroAt(dpm) {             // detuning in pm → through-port power T and power in the ring per unit input
+  const wl = (HERO.l0 + dpm / 1000) * 1e-9, l0 = HERO.l0 * 1e-9, L = HERO.L * 1e-6;
+  const beta = 2 * Math.PI * HERO.n / l0 + 2 * Math.PI * HERO.ng / (l0 * l0) * (l0 - wl), amp = Math.exp(-HERO.loss * 100 * Math.LN10 / 10 / 2 * L);
+  const er = amp * Math.cos(-beta * L), ei = amp * Math.sin(-beta * L), tau = Math.sqrt(1 - HERO.k * HERO.k);
+  const dr = 1 - tau * er, di = -tau * ei, d2 = dr * dr + di * di;                 // 1 − τ·e
+  const nr = tau - er, ni = -ei;                                                    // τ − e
+  return {T: (nr * nr + ni * ni) / d2, B: HERO.k * HERO.k / d2};
+}
+const HERO_BMAX = heroAt(0).B;
+function heroHTML() {
+  const GO = `<svg class="go" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const CHEV = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const ex = CATALOG.chip.examples, T = OBX.TOOLS.chip, guided = ex.filter(e => e[2]).length;
+  return `<article class="tool hero" data-tool="chip" style="--ci:0">
+    <div class="hx">
+      <h2><a href="${esc(T.page)}">${esc(T.name)}</a></h2>
+      <p class="sub">Transfer-matrix simulator for photonic integrated circuits</p>
+      <p class="lede">Place couplers, rings, gratings and heaters on waveguides and see the spectrum, the light inside the chip and the transfer matrix of every part. Export the circuit as NumPy or SymPy code.</p>
+      <div class="acts"><a class="btn primary big" href="${esc(T.page)}">Open ${esc(T.name)} ${GO}</a>
+        <button type="button" class="exbtn big" aria-haspopup="true" aria-expanded="false" data-tool="chip">${ex.length} examples ${CHEV}</button>
+        <a class="blank" href="${esc(T.page)}?new=blank" aria-label="Start blank: ${esc(T.name)}">Start blank</a></div>
+      <p class="meta">The same maths is in the Python library <code>opticsbox.py</code>.<span class="gn"> ${guided} examples have a walkthrough.</span> Free, no account, works offline.</p>
+    </div>
+    <div class="hside" id="hside"></div>
+  </article>`;
+}
+// The picture beside the text: the tool's drawing, or (Learn on) a live ring to try.
+function drawHeroSide() {
+  const el = $("#hside"); if (!el) return;
+  if (heroRO) { heroRO.disconnect(); heroRO = null; }
+  const GO = `<svg class="go" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  if (!OBX.learn) {
+    const show = CATALOG.chip.examples.find(e => e[0] === SHOWS.chip);
+    el.innerHTML = `<a class="fig" href="OpticsBox.html?new=${SHOWS.chip}" title="Open: ${esc(show[1])}" tabindex="-1" aria-hidden="true">${FIG.chip()}<span class="open">${esc(show[1].replace(/ \(.*\)$/, ""))}<svg viewBox="0 0 16 16"><path d="M5 11l6-6M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>`;
+    return;
+  }
+  el.innerHTML = `<figure class="demo">
+      <div class="dhead"><span>Try it: a silicon microring</span><a href="OpticsBox.html?new=siring">Open this ring ${GO}</a></div>
+      <svg class="chipv" viewBox="0 0 440 190" role="img" aria-label="A ring resonator beside a straight waveguide; the brightness of the light shows the power">
+        <path class="wgb" d="M14 160 H426"/><circle class="wgb" cx="220" cy="84" r="62"/>
+        <path class="lit" id="h-in" d="M14 160 H220"/><path class="lit" id="h-out" d="M220 160 H426"/><circle class="lit" id="h-ring" cx="220" cy="84" r="62"/>
+        <path class="obx-flow" id="h-fin" d="M14 160 H220"/><path class="obx-flow" id="h-fout" d="M220 160 H426"/><path class="obx-flow" id="h-fring" d="M220 146 A62 62 0 1 1 220.01 146"/>
+        <text x="16" y="184">in</text><text x="424" y="184" text-anchor="end">out</text><text x="220" y="89" text-anchor="middle">ring</text><text x="220" y="108" text-anchor="middle" class="sm">10 µm radius</text>
+      </svg>
+      <div class="hspec"><svg id="h-spec" aria-hidden="true"></svg></div>
+      <label class="hsl"><span>Wavelength</span><input type="range" id="h-lam" min="-${HERO.span}" max="${HERO.span}" step="0.5" value="-6"><output id="h-lamv"></output></label>
+      <div class="reads"><div><b id="h-T"></b><span>reaches the output</span></div><div><b id="h-B"></b><span>more light circulates in the ring</span></div></div>
+      <figcaption>Silicon (n<sub>eff</sub> 2.44, n<sub>g</sub> 4.2, 2 dB/cm), power coupling 0.3 %, just over critical coupling: the ring and the formula PIC designer uses. Shown ±${HERO.span} pm around 1550 nm; the next resonance is ${HERO.fsr.toFixed(1)} nm away.</figcaption>
+    </figure>`;
+  heroInit();
+}
+let heroRO = null;
+function heroInit() {
+  const sl = $("#h-lam"), sp = $("#h-spec"); if (!sl || !sp) return;
+  const dB = T => 10 * Math.log10(Math.max(T, 1e-6)), YMIN = -40;
+  const pts = Array.from({length: 401}, (_, i) => { const d = -HERO.span + 2 * HERO.span * i / 400; return [d, dB(heroAt(d).T)]; });
+  let W = 0, H = 0, X = d => 0, Y = v => 0;
+  const drawSpec = () => {
+    W = sp.clientWidth; H = sp.clientHeight; if (!W || !H) return;
+    const l = 44, r = 10, t = 10, b = 26, small = W < 420;
+    X = d => l + (d + HERO.span) / (2 * HERO.span) * (W - l - r); Y = v => t + (Math.max(v, YMIN) / YMIN) * (H - t - b);
+    const grid = [0, -10, -20, -30, -40].map(v => `<path class="gl" d="M${l} ${Y(v)} H${W - r}"/><text class="yl" x="${l - 6}" y="${Y(v) + 4}" text-anchor="end">${v === 0 ? "0 dB" : v === -40 ? "−40" : small ? "" : "−" + -v}</text>`).join("");
+    const xl = [[-HERO.span, `−${HERO.span} pm`, "start"], [0, "1550 nm", "middle"], [HERO.span, `+${HERO.span} pm`, "end"]].map(([d, s, a]) => `<text class="xl" x="${X(d)}" y="${H - 6}" text-anchor="${a}">${s}</text>`).join("");
+    const line = pts.map(([d, v], i) => `${i ? "L" : "M"}${X(d).toFixed(1)} ${Y(v).toFixed(1)}`).join("");
+    sp.innerHTML = grid + xl + `<path class="sline" d="${line}"/><path class="cur" id="h-cur"/><circle class="dot" id="h-dot" r="4.5"/>`;
+    show();
+  };
+  const show = () => {
+    const d = +sl.value, {T, B} = heroAt(d), v = dB(T);
+    const cur = $("#h-cur"), dot = $("#h-dot");
+    if (cur && W) { cur.setAttribute("d", `M${X(d)} 10 V${H - 26}`); dot.setAttribute("cx", X(d)); dot.setAttribute("cy", Y(v)); }
+    const ring = Math.min(1, Math.log10(1 + B) / Math.log10(1 + HERO_BMAX));
+    for (const [id, o] of [["h-in", 1], ["h-fin", 1], ["h-out", Math.max(T, .04)], ["h-fout", Math.max(T, .04)], ["h-ring", .08 + .92 * ring], ["h-fring", ring]]) { const e = document.getElementById(id); if (e) e.style.opacity = o; }
+    const lam = (HERO.l0 + d / 1000).toFixed(4) + " nm";
+    $("#h-lamv").textContent = lam;
+    $("#h-T").textContent = (v > -0.05 ? "0.0" : v.toFixed(1)) + " dB";
+    $("#h-B").textContent = "×" + (B < 10 ? B.toFixed(1) : Math.round(B));
+    sl.setAttribute("aria-valuetext", `${lam}: ${v.toFixed(1)} dB reaches the output; ${Math.round(B)} times more light in the ring`);
+  };
+  sl.addEventListener("input", show);
+  const fromX = e => { const r = sp.getBoundingClientRect(), l = 44, rr = 10, f = (e.clientX - r.left - l) / (r.width - l - rr);
+    sl.value = Math.round(Math.max(-HERO.span, Math.min(HERO.span, -HERO.span + 2 * HERO.span * f)) * 2) / 2; show(); };
+  let drag = false;
+  sp.addEventListener("pointerdown", e => { drag = true; sp.setPointerCapture(e.pointerId); fromX(e); });
+  sp.addEventListener("pointermove", e => { if (drag) fromX(e); });
+  sp.addEventListener("pointerup", () => { drag = false; }); sp.addEventListener("pointercancel", () => { drag = false; });
+  heroRO = new ResizeObserver(drawSpec); heroRO.observe(sp);
+  drawSpec();
+}
+
+// ---- the examples menu (one open at a time; Escape, a click outside or Tab away closes it) ----
+let exOpen = null;
+function closeEx(focusBtn) {
+  if (!exOpen) return; const {btn, menu} = exOpen; exOpen = null;
+  menu.remove(); btn.setAttribute("aria-expanded", "false"); btn.closest(".tool").classList.remove("menu-on");
+  if (focusBtn) btn.focus({preventScroll: true});
+}
+function openEx(btn, kbd) {
+  closeEx(); const k = btn.dataset.tool, T = OBX.TOOLS[k], learn = OBX.learn, feat = SHOWS[k];
+  const GO = `<svg class="go" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const menu = document.createElement("div"); menu.className = "exmenu"; menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", T.name + " examples");
+  menu.innerHTML = CATALOG[k].examples.map(([id, name, g], i) => `<a role="menuitem" href="${esc(T.page)}?new=${encodeURIComponent(id)}" style="--i:${i}"${id === feat ? ` class="feat"` : ""}><span class="nm">${esc(name)}</span>${g && learn ? `<span class="g">Guided</span>` : ""}${GO}</a>`).join("");
+  btn.parentElement.appendChild(menu); btn.setAttribute("aria-expanded", "true"); btn.closest(".tool").classList.add("menu-on");
+  exOpen = {btn, menu};
+  if (kbd) menu.querySelector("a").focus({preventScroll: true});
+  const r = menu.getBoundingClientRect(); if (r.bottom > innerHeight) scrollBy({top: r.bottom - innerHeight + 16, behavior: "smooth"});
+}
+$("#toolrow").addEventListener("click", e => {
+  const b = e.target.closest(".exbtn"); if (!b) return;
+  if (exOpen && exOpen.btn === b) closeEx(); else openEx(b, e.detail === 0);
+});
+document.addEventListener("click", e => { if (exOpen && !e.target.closest(".exmenu, .exbtn")) closeEx(); });
+document.addEventListener("keydown", e => {
+  if (!exOpen) return;
+  if (e.key === "Escape") { closeEx(true); return; }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    const a = [...exOpen.menu.querySelectorAll("a")], i = a.indexOf(document.activeElement);
+    e.preventDefault(); const n = i < 0 ? (e.key === "ArrowDown" ? 0 : a.length - 1) : (i + (e.key === "ArrowDown" ? 1 : a.length - 1)) % a.length; a[n].focus();
+  }
+});
+document.addEventListener("focusin", e => { if (exOpen && !e.target.closest(".exmenu, .exbtn")) closeEx(); });
+// a soft light follows the pointer over a card (position only; drawn by .tool::before)
+let mvQ = null;
+$("#toolrow").addEventListener("pointermove", e => {
+  const t = e.target.closest(".tool"); if (!t || e.pointerType !== "mouse") return;
+  if (mvQ) return; mvQ = requestAnimationFrame(() => { mvQ = null; const r = t.getBoundingClientRect(); t.style.setProperty("--mx", (e.clientX - r.left) + "px"); t.style.setProperty("--my", (e.clientY - r.top) + "px"); });
+});
+// ---- Learn mode: off unless switched on here (the tool pages read it through OBX.learn) ----
+function drawLearn() {
+  const on = OBX.learn; $("#learnbtn").setAttribute("aria-checked", String(on));
+  document.querySelectorAll(".tool .gn").forEach(g => g.hidden = !on);
+  drawHeroSide();
+}
+$("#learnbtn").onclick = () => { OBX.learn = !OBX.learn; drawLearn(); closeEx(); toast(OBX.learn ? "Learn is on: guided examples open with a walkthrough." : "Learn is off: examples open straight away. The Guide button in a tool still starts a walkthrough."); };
+$("#ftool").innerHTML += Object.entries(OBX.TOOLS).filter(([k]) => OBX.live(k)).map(([k, T]) => `<option value="${k}">${esc(T.name)}</option>`).join("");
+// A circuit saved before projects existed becomes the first chip project, so it shows up here too.
+(() => {
+  let s = null, done = false; try { s = JSON.parse(localStorage.getItem("opticsbox") || "null"); done = !!localStorage.getItem("obx-migrated-chip"); } catch (e) {}
+  if (done || OBX.list().some(p => p.tool === "chip")) return;
+  if (s && Array.isArray(s.blocks)) { const id = OBX.create("chip", "My circuit", s, ""); try { localStorage.setItem("obx-current-chip", JSON.stringify(id)); localStorage.setItem("obx-migrated-chip", "1"); } catch (e) {} }
+})();
+const ago = t => {
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  if (s < 86400 * 7) return Math.floor(s / 86400) + (s < 172800 ? " day ago" : " days ago");
+  return new Date(t).toLocaleDateString(undefined, {year: "numeric", month: "short", day: "numeric"});
+};
+let lay = (() => { try { return localStorage.getItem("obx-home-view") === "grid" ? "grid" : "list"; } catch (e) { return "list"; } })();
+let menuFor = null, renaming = null; const drawn = performance.now();      // rows fade in while the page opens, not on every redraw
+// Previews are drawn by each tool; here they go on a coloured card, so drop a full-size background and use line colours
+// that read on light and dark cards (older chip previews used a dark navy line and a white background).
+const thumbFix = t => t.replace(/<rect width="200" height="112"[^>]*\/>/, "").replace(/#2b3957/g, "#8193b8")
+  .replace(/<filter[\s\S]*?<\/filter>/g, "").replace(/<(?:use|path)[^>]*filter="url\(#[^)]*\)"[^>]*\/>/g, "")      // blurred halos
+  .replace(/<(?:use|path)[^>]*(?:stroke-width="(?:6\.5|7)"[^>]*stroke-opacity="\.?[0-9.]+"|stroke-width="(?:7|4\.6)" opacity="\.[0-9]+")[^>]*\/>/g, "")      // wide faint glow strokes
+  .replace(/<use[^>]*stroke="#(?:fff|ffe6dc)"[^>]*\/>/g, "")      // white-hot cores
+  .replace(/#(?:ff3716|e0384a|c8102e|ff5c4d)/gi, "#4f7cf7");      // light was drawn red for a while
+// one plain symbol for each kind of project, for the list: ring beside a waveguide, RF wave, cavity, target
+const GLYPH = {
+  chip: `<path d="M3 19h18"/><circle cx="12" cy="9.5" r="5.5"/>`,
+  rfchip: `<path d="M2 18h20"/><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/>`,
+  rflink: `<path d="M2 12q2.5-9 5 0t5 0t5 0t5 0"/>`,
+  beams: `<path d="M4 4q5 8 0 16M20 4q-5 8 0 16M7 9q5 4 10 0M7 15q5-4 10 0"/>`,
+  align: `<circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>`,
+  film: `<path d="M3 13h18M3 16h18M3 19h18M6 3l6 8l6-8"/>`,
+};
+function drawProjects() {
+  const q = $("#q").value.trim().toLowerCase(), ft = $("#ftool").value;
+  const all = OBX.list().filter(p => OBX.live(p.tool)).sort((a, b) => (b.opened || 0) - (a.opened || 0));
+  const ps = all.filter(p => (!ft || p.tool === ft) && (!q || p.name.toLowerCase().includes(q) || OBX.TOOLS[p.tool].name.toLowerCase().includes(q)));
+  for (const el of [$("#q"), $("#ftool"), $(".rhead .seg")]) el.hidden = !all.length;     // nothing to search or sort yet
+  const box = $("#projects"); box.className = "pgrid" + (lay === "list" ? " list" : "") + (performance.now() - drawn < 600 ? " first" : "");
+  const cnt = $("#pcount"); if (cnt) { cnt.hidden = !all.length; cnt.textContent = ps.length === all.length ? String(all.length) : ps.length + " / " + all.length; }
+  document.querySelectorAll("[data-lay]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lay === lay));
+  if (!ps.length) {
+    box.innerHTML = `<div class="empty">${!OBX.available ? `<span class="warn">Storage is blocked in this browser.</span> Use Export inside a tool to keep your work.`
+      : all.length ? "No matches." : "No projects yet."}</div>`;
+    return;
+  }
+  box.innerHTML = ps.map(p => `<div class="pcard${menuFor === p.id ? " on" : ""}" data-id="${esc(p.id)}" data-tool="${esc(p.tool)}">
+    <a class="open" href="${esc(OBX.url(p.tool, p.id))}">
+      <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24">${GLYPH[p.tool] || ""}</svg></span>
+      <div class="pic" data-tool="${esc(p.tool)}">${p.thumb ? `<img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(thumbFix(p.thumb))}">` : `<span class="ph">No preview yet</span>`}</div>
+      <div class="meta">${renaming === p.id ? `<input class="rn" value="${esc(p.name)}" aria-label="New name">` : `<span class="nm">${esc(p.name)}</span>`}
+        <span class="tl">${esc(SHORT[p.tool])}</span><span class="wh">${esc(ago(p.opened || p.created))}</span></div>
+    </a>
+    <button class="more" aria-label="More actions for ${esc(p.name)}" aria-haspopup="menu" aria-expanded="${menuFor === p.id}">⋮</button>
+    ${menuFor === p.id ? `<div class="menu" role="menu"><button role="menuitem" data-act="open">Open</button><button role="menuitem" data-act="rename">Rename</button>
+      <button role="menuitem" data-act="dup">Duplicate</button><button role="menuitem" data-act="export">Export file</button><button role="menuitem" class="del" data-act="del">Delete</button></div>` : ""}
+  </div>`).join("");
+  const rn = box.querySelector("input.rn");
+  if (rn) {
+    rn.focus(); rn.select();
+    const done = ok => { if (renaming === null) return; const id = renaming; renaming = null; if (ok) OBX.rename(id, rn.value); drawProjects(); };
+    rn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); done(true); } if (e.key === "Escape") done(false); });
+    rn.addEventListener("blur", () => done(true));
+    rn.addEventListener("click", e => e.preventDefault());
+  }
+}
+$("#projects").addEventListener("click", e => {
+  const card = e.target.closest(".pcard"); if (!card) return;
+  const id = card.dataset.id;
+  if (e.target.closest(".more")) { e.preventDefault(); menuFor = menuFor === id ? null : id; drawProjects(); const m = $("#projects").querySelector(`[data-id="${CSS.escape(id)}"] .menu button`); if (m) m.focus(); return; }
+  const act = e.target.closest("[data-act]"); if (!act) return;
+  e.preventDefault(); menuFor = null;
+  const p = OBX.meta(id); if (!p) return drawProjects();
+  if (act.dataset.act === "open") location.href = OBX.url(p.tool, id);
+  else if (act.dataset.act === "rename") { renaming = id; drawProjects(); }
+  else if (act.dataset.act === "dup") { OBX.duplicate(id); drawProjects(); }
+  else if (act.dataset.act === "export") { const f = OBX.exportOne(id); OBX.download(OBX.fileName(p.name), JSON.stringify(f, null, 1)); drawProjects(); }
+  else if (act.dataset.act === "del") {
+    const f = OBX.exportOne(id); OBX.remove(id); drawProjects();
+    toast(`Deleted “${p.name}”.`, 9000, "Undo", () => { OBX.importFile(f); drawProjects(); });
+  }
+});
+document.addEventListener("click", e => { if (menuFor && !e.target.closest(".pcard .menu, .pcard .more")) { menuFor = null; drawProjects(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && menuFor) { menuFor = null; drawProjects(); } });
+$("#q").addEventListener("input", drawProjects);
+$("#ftool").addEventListener("change", drawProjects);
+document.querySelectorAll("[data-lay]").forEach(b => b.onclick = () => { lay = b.dataset.lay; try { localStorage.setItem("obx-home-view", lay); } catch (e) {} drawProjects(); });
+$("#exportall").onclick = () => {
+  const n = OBX.list().length; if (!n) return toast("There are no projects to export yet.");
+  OBX.download(`OpticsBox backup ${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(OBX.exportAll(), null, 1));
+  toast(`Saved ${n} project${n > 1 ? "s" : ""} in one file. Import it here to bring them back.`);
+};
+$("#importbtn").onclick = () => $("#importfile").click();
+$("#importfile").onchange = async e => {
+  let added = 0, bad = 0;
+  for (const f of e.target.files) { try { added += OBX.importFile(JSON.parse(await f.text())).length; } catch (err) { bad++; } }
+  e.target.value = ""; drawProjects();
+  toast(added ? `Imported ${added} project${added > 1 ? "s" : ""}.` + (bad ? ` ${bad} file(s) were not OpticsBox projects.` : "") : "Nothing imported: that is not an OpticsBox project file.");
+};
+let toastTimer = null;
+function toast(msg, ms = 6000, action, fn) {
+  let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, ms);
+  if (action) { const b = document.createElement("button"); b.textContent = action; b.onclick = () => { t.hidden = true; fn(); }; t.appendChild(b); }
+}
+(() => { try { const t = JSON.parse(localStorage.getItem("opticsbox-theme") || "null"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {} })();
+$("#themebtn").onclick = () => {
+  const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem("opticsbox-theme", JSON.stringify(root.dataset.theme)); } catch (e) {}
+};
+// coming back with the browser's Back button shows the current list
+addEventListener("pageshow", drawProjects);
+addEventListener("storage", drawProjects);
+drawTools(); drawLearn(); drawProjects();
+
+</script>
+</body>
+</html>
